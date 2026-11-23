@@ -1,11 +1,7 @@
-
 name: PayLink CI
 
 on:
   push:
-    branches:
-      - main
-      - feature/Yosef_Rageh-devops
 
   pull_request:
     branches:
@@ -26,6 +22,9 @@ jobs:
 
       - name: Restore dependencies
         run: dotnet restore PayLink/PayLink.slnx
+
+      - name: Run Lint
+        run: dotnet format PayLink/PayLink.slnx --verify-no-changes --no-restore
 
       - name: Build solution
         run: dotnet build PayLink/PayLink.slnx --no-restore --configuration Release
