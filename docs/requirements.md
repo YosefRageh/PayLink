@@ -9,6 +9,15 @@ To address this, our engineering team is building a reliable PayLink backend tha
 •	Operational visibility and resilience: Delivering notifications with retries, recording every money movement and administrative action in an audit log, and sustaining peak monthly traffic.
 
 
+| Stakeholder | Role in PayLink | Primary Needs & Concerns |
+| :--- | :--- | :--- |
+| **Customer** | End user who holds a wallet, tops up funds, inquires about bills, and pays bills via the app. | Clear bill details, fees, and totals before paying; accurate available and held balances; protection against double charges or unexplained failures; timely notifications and refunds when applicable. |
+| **Agent** | Terminal operator/shop merchant who processes bill payments or top-ups on behalf of customers. | Reliable payment execution for walk-in customers and accurate commission payouts when payments complete. |
+| **Support Staff** | Operational support team handling payment investigations, account blocks, reconciliation differences, and refund approvals. | Looking up any payment by reference with its full state/event history, blocking or unblocking accounts, reviewing reconciliation discrepancies, and approving refund requests. |
+| **Admin** | System administrator managing billers/services, configurable rules/limits, and daily operational summaries. | Adding, editing, and disabling billers and services; updating fees and limits without redeployment; viewing daily totals for payments, fees earned, commissions paid, and biller failures. |
+| **Billers** | Utility and service providers (such as electricity, water, mobile, and internet billers) that receive payments and provide settlement data. | Accurate payment requests/confirmations according to each biller's protocol and reliable settlement/reconciliation alignment. |
+| **Management** | Leadership responsible for business growth, profitability, trust, and peak-load readiness. | Sustainable revenue from service fees, protection of customer funds and brand reputation, extensibility for new billers, and high throughput during busy periods. |
+| **Regulators** | Oversight authorities monitoring financial integrity, consumer protection, and compliance. | Safe custody of customer funds, accurate ledger accounting, prevention of unauthorized or erroneous charges, and complete audit trails showing who did what, when, and why. |
 
 
 ## 3. User Stories & Acceptance Criteria
