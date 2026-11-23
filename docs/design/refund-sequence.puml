@@ -1,1 +1,9 @@
 ' ↩️ PayLink - Refund Sequence Diagram
+' TODO (Salma):
+' 1. Identify refund participants.
+' 2. Show the refund request.
+' 3. Verify payment eligibility for refund.
+' 4. Show the refund approval process where applicable.
+' 5. Show wallet and ledger updates.
+' 6. Update the payment state.
+' 7. Show customer notification.
