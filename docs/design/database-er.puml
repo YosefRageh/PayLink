@@ -1,1 +1,11 @@
 ' 🗄️ PayLink - Database ER Diagram
+' TODO (Salma):
+' 1. Identify the required database entities.
+' 2. Define table attributes.
+' 3. Define primary keys and foreign keys.
+' 4. Define relationships and cardinalities.
+' 5. Include wallet and ledger structures.
+' 6. Support payment lifecycle and idempotency.
+' 7. Include billers, services and transactions.
+' 8. Add necessary constraints.
+' 9. Ensure consistency with the domain model.
