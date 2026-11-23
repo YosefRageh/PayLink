@@ -1,1 +1,10 @@
 ' 🚦 PayLink - Payment State Diagram
+' TODO (Salma):
+' 1. Define all payment states.
+' 2. Define valid state transitions.
+' 3. Show successful payment transitions.
+' 4. Show rejected and failed payment transitions.
+' 5. Represent timeout and unknown states.
+' 6. Represent recovery after an unknown result.
+' 7. Define final states.
+' 8. Prevent invalid state transitions.
