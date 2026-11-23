@@ -1,1 +1,10 @@
 ' 🔄 PayLink - Pay Bill Sequence Diagram
+' TODO (Salma):
+' 1. Identify the participants involved in bill payment.
+' 2. Show the payment request flow.
+' 3. Include balance and fraud checks.
+' 4. Show the wallet fund hold operation.
+' 5. Show communication with the biller adapter.
+' 6. Represent successful and failed payment scenarios.
+' 7. Represent timeout and unknown payment scenarios.
+' 8. Show ledger updates and notifications.
