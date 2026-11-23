@@ -1,5 +1,5 @@
 # 📋 PayLink - Requirements
-1. Problem Summary
+##1. Problem Summary
 PayLink is a digital wallet and bill-payment platform in Egypt (similar to Fawry or Vodafone Cash) used monthly by millions of customers to pay utility bills—such as electricity, water, mobile top-up, and internet—either directly through a mobile app or through agents operating PayLink terminals. Rather than waiting in queues at service offices, customers want fast and convenient bill payments, while billers rely on receiving accurate and timely settlements. 
 PayLink generates revenue by charging a small service fee on payments and pays commissions to agents, while bearing significant financial and operational risk because it holds customer funds in wallets. Charging a customer twice, deducting money when a biller never received the payment, allowing negative balances, or losing financial traceability can damage customer trust, cause financial losses, and expose the company to regulatory consequences. 
 To address this, our engineering team is building a reliable PayLink backend that enforces:
@@ -11,8 +11,8 @@ To address this, our engineering team is building a reliable PayLink backend tha
 
 
 
-3. User Stories & Acceptance Criteria
-US-01: Customer Registration with Basic Verification (FR-1) — Priority: Must
+##3. User Stories & Acceptance Criteria
+##US-01: Customer Registration with Basic Verification (FR-1) — Priority: Must
 •	User Story: As a Customer, I want to register an account and start with a basic verification level, so that I can access PayLink wallet and bill-payment services subject to basic limits. 
 •	Given a prospective customer provides valid registration details, when they submit the registration request, then a customer account and wallet are created with a Basic verification level (5,000 EGP daily payment limit). 
 US-02: Upgrade Customer to Verified Level (FR-2) — Priority: Should
