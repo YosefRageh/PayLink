@@ -108,7 +108,27 @@ To address this, our engineering team is building a reliable PayLink backend tha
 
 
 
-14. Review requirements for completeness and consistency.
-15. Prepare the final Requirements Pack PDF.
+## 4. Non-Functional Requirements (NFRs)
 
--->
+| ID & Quality Attribute | Requirement Description | Measurable Target & Verification Method |
+| :--- | :--- | :--- |
+| **NFR-01: Correctness** | The system must prevent duplicate charges on retried requests/callbacks and ensure wallet balances never go negative under concurrent payments or derived ledger calculations. | 0 duplicate charges and 0 negative balances across concurrency and duplicate-request/callback automated test suites. |
+| **NFR-02: Performance** | The backend must sustain high payment throughput against the mock billers without degrading correctness or stability. | Sustain ≥ 100 payments per second for 1 minute against mock billers, verified via load/performance testing. |
+| **NFR-03: Resilience** | An outage or slow response in one biller must not block payments routed to other healthy billers or leave Unknown payments prematurely refunded. | 100% of payments to available billers continue succeeding when another biller is down or delayed (> 10s timeout), verified via fault-injection tests. |
+| **NFR-04: Modifiability** | Adding a new biller integration or adapting to biller API changes must be isolated from unrelated modules. | 0 code changes required outside the Biller Integration module and configuration when adding a new biller, verified by file-diff inspection. |
+| **NFR-05: Auditability** | Every money movement and administrative action must produce a traceable audit record capturing actor, timestamp, and reason. | 100% of money movements and admin actions have an audit record containing who, when, and why, verified by integration/audit tests. |
+| **NFR-06: Testability** | Domain logic must be modular and covered by automated unit, integration, and hard-case tests integrated into CI. | ≥ 70% line coverage on domain logic and 100% pass rate on all 8 hard cases, automatically reported in the GitHub Actions CI pipeline. |
+| **NFR-07: Financial Precision & Timeout SLA** | All monetary amounts must use exact decimal representation (never floating point), and live biller calls must enforce a strict timeout threshold before transitioning to Unknown. | 0 floating-point types used for money fields/calculations, and live biller timeout triggers at 10 seconds (with retries scheduled at 1, 5, and 15 minutes), verified by code review and automated timing/state tests. |
+
+
+
+## 5. Ambiguities, Questions & Decisions
+
+| ID | Ambiguity / Question Raised | Decision Made | Impact / Traceability |
+| :--- | :--- | :--- | :--- |
+| **DEC-01** | Should wallet balance be stored as a mutable cached balance field or derived from ledger entries? | Derive balances from ledger entries rather than relying on direct mutable balance variables. | Prevents balance drift and reinforces US-01, US-03, US-04, US-05, and NFR-01. |
+| **DEC-02** | How should a payment behave when a biller call times out or returns an ambiguous result? | Transition the payment to Unknown (do not immediately refund or double-debit) and schedule retries at 1, 5, and 15 minutes. | Protects against premature refunds or duplicate charges during transient delays (US-11, US-13, NFR-03, NFR-07). |
+| **DEC-03** | How are duplicate payment requests or repeated callbacks handled? | Require idempotency keys on payment requests and process duplicate callbacks idempotently. | Guarantees zero double charges on retries/duplicates (US-10, US-14, NFR-01). |
+| **DEC-04** | Which numeric representation should be used for monetary amounts and calculations? | Use exact decimal representation only; prohibit floating-point types for monetary values or math. | Eliminates floating-point precision/rounding errors (US-04, US-16, NFR-07). |
+| **DEC-05** | Which measurable targets define Phase 1 quality and CI verification? | Adopt the brief's NFR targets (0 double charges/negative balances, 100 payments/sec for 1 min, biller outage isolation, Biller Integration & config isolation, 100% auditability with who/when/why, and ≥ 70% domain logic line coverage in CI). | Establishes objective pass/fail criteria for Phase 1 and CI (NFR-01 through NFR-07). |
+
