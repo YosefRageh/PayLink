@@ -1,6 +1,7 @@
 <Solution>
-  <Folder Name="/Solution Items/">
-    <File Path="../.vs/.gitignore.txt" />
+  <Folder Name="/Solution Items/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/PayLink.Tests/PayLink.Tests.csproj" />
   </Folder>
   <Project Path="src/PayLink.API/PayLink.API.csproj" />
   <Project Path="src/PayLink.Application/PayLink.Application.csproj" />
