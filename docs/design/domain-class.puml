@@ -1,1 +1,134 @@
 ' 🧩 PayLink - Domain Class Diagram
+----------------------------------------------------
+@startuml
+title PayLink - Domain Class Diagram
+
+class User {
+  id
+  name
+  phone
+  role
+  verificationLevel
+  blocked
+}
+class Wallet {
+  id
+  availableBalance()
+  heldBalance()
+}
+class LedgerEntry {
+  id
+  type
+  amount
+  createdAt
+}
+class Biller {
+  id
+  name
+  active
+}
+class BillerService {
+  id
+  name
+  minAmount
+  maxAmount
+}
+class Payment {
+  id
+  reference
+  idempotencyKey
+  amount
+  fee
+  total
+  state
+}
+class Notification {
+  id
+  channel
+  status
+  attempts
+}
+class SettlementFile {
+  id
+  date
+}
+class AuditLog {
+  who
+  what
+  why
+  when
+}
+
+interface PaymentState {
+  next()
+}
+class InitiatedState
+class FundsHeldState
+class SentToBillerState
+class UnknownState
+class CompletedState
+class FailedState
+class RejectedState
+class RefundedState
+
+interface FeeStrategy {
+  calculate(amount)
+}
+class FixedFee
+class PercentageFee
+class TieredFee
+
+interface FraudRule {
+  check(payment)
+}
+class DailyLimitRule
+class VelocityRule
+class BlockedAccountRule
+
+interface BillerAdapter {
+  inquire()
+  pay()
+}
+class ElectroCoAdapter
+class AquaCoAdapter
+class TopUpNetAdapter
+class BillerAdapterFactory {
+  create(billerName)
+}
+
+User "1" -- "1" Wallet
+Wallet "1" *-- "many" LedgerEntry
+Biller "1" *-- "many" BillerService
+Payment "many" --> "1" Wallet
+Payment "many" --> "1" BillerService
+Payment "1" --> "1" PaymentState
+User "1" -- "many" Notification
+SettlementFile "many" --> "1" Biller
+
+PaymentState <|.. InitiatedState
+PaymentState <|.. FundsHeldState
+PaymentState <|.. SentToBillerState
+PaymentState <|.. UnknownState
+PaymentState <|.. CompletedState
+PaymentState <|.. FailedState
+PaymentState <|.. RejectedState
+PaymentState <|.. RefundedState
+
+FeeStrategy <|.. FixedFee
+FeeStrategy <|.. PercentageFee
+FeeStrategy <|.. TieredFee
+
+FraudRule <|.. DailyLimitRule
+FraudRule <|.. VelocityRule
+FraudRule <|.. BlockedAccountRule
+
+BillerAdapter <|.. ElectroCoAdapter
+BillerAdapter <|.. AquaCoAdapter
+BillerAdapter <|.. TopUpNetAdapter
+BillerAdapterFactory ..> BillerAdapter
+
+note right of PaymentState : State pattern
+note right of FeeStrategy : Strategy pattern
+note right of FraudRule : Chain of Responsibility
+note right of BillerAdapter : Adapter + Factory
+@enduml
