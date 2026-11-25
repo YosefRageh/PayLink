@@ -1,8 +1,122 @@
 ' 👥 PayLink - Use Case Diagram
-' TODO (Salma):
-' 1. Identify all system actors.
-' 2. Identify the main customer use cases.
-' 3. Identify agent and admin use cases.
-' 4. Define system boundaries.
-' 5. Add relationships between actors and use cases.
-' 6. Use appropriate UML relationships where needed.
+-------------------------------------------
+@startuml
+' PayLink - Use Case Diagram
+' Checklist:
+' [x] 1. Actors identified
+' [x] 2. Main customer use cases
+' [x] 3. Agent and admin use cases
+' [x] 4. System boundary
+' [x] 5. Actor - use case relationships
+' [x] 6. include / extend / generalization
+
+title PayLink - Use Case Diagram
+left to right direction
+
+' ---- Actors ----
+actor Customer
+actor Agent
+actor "Support Employee" as Support
+actor Admin
+actor "Biller\n(external)" as Biller
+actor "SMS / Push Provider\n(external)" as Provider
+
+' ---- System boundary ----
+rectangle "PayLink System" {
+
+  ' Customer
+  usecase "Register" as UC_REG
+  usecase "Top up wallet" as UC_TOP
+  usecase "View balance and history" as UC_BAL
+  usecase "View billers and fields" as UC_LIST
+  usecase "Bill inquiry" as UC_INQ
+  usecase "Pay bill" as UC_PAY
+  usecase "Request refund" as UC_REQ
+
+  ' Agent
+  usecase "Pay bill for customer" as UC_AGENT
+
+  ' Support
+  usecase "Search payment" as UC_SEARCH
+  usecase "Block / unblock account" as UC_BLOCK
+  usecase "Upgrade to verified" as UC_VER
+  usecase "Approve refund" as UC_APP
+
+  ' Admin
+  usecase "Manage billers and services" as UC_BILLER
+  usecase "Edit fees and limits" as UC_CFG
+  usecase "View daily totals" as UC_TOTALS
+  usecase "Reconcile settlement file" as UC_RECON
+
+  ' Internal (included) steps
+  usecase "Calculate fee" as UC_FEE
+  usecase "Check fraud rules" as UC_FRAUD
+  usecase "Hold funds" as UC_HOLD
+  usecase "Send notification" as UC_NOTIF
+  usecase "Write audit log" as UC_AUDIT
+
+  ' Extensions
+  usecase "Handle biller callback" as UC_CB
+  usecase "Retry Unknown payment" as UC_RETRY
+  usecase "Refund failed payment" as UC_REFUND
+  usecase "Flag differences" as UC_DIFF
+}
+
+' ---- Actor generalization ----
+Agent --|> Customer
+
+' ---- Customer ----
+Customer --> UC_REG
+Customer --> UC_TOP
+Customer --> UC_BAL
+Customer --> UC_LIST
+Customer --> UC_INQ
+Customer --> UC_PAY
+Customer --> UC_REQ
+
+' ---- Agent ----
+Agent --> UC_AGENT
+
+' ---- Support ----
+Support --> UC_SEARCH
+Support --> UC_BLOCK
+Support --> UC_VER
+Support --> UC_APP
+
+' ---- Admin ----
+Admin --> UC_BILLER
+Admin --> UC_CFG
+Admin --> UC_TOTALS
+Admin --> UC_RECON
+
+' ---- External actors ----
+UC_INQ --> Biller
+UC_PAY --> Biller
+UC_CB <-- Biller
+UC_RECON --> Biller
+UC_NOTIF --> Provider
+
+' ---- include ----
+UC_PAY ..> UC_INQ : <<include>>
+UC_PAY ..> UC_FEE : <<include>>
+UC_PAY ..> UC_FRAUD : <<include>>
+UC_PAY ..> UC_HOLD : <<include>>
+UC_PAY ..> UC_NOTIF : <<include>>
+UC_PAY ..> UC_AUDIT : <<include>>
+UC_AGENT ..> UC_PAY : <<include>>
+UC_REQ ..> UC_APP : <<include>>
+UC_BILLER ..> UC_AUDIT : <<include>>
+UC_CFG ..> UC_AUDIT : <<include>>
+UC_BLOCK ..> UC_AUDIT : <<include>>
+
+' ---- extend ----
+UC_CB ..> UC_PAY : <<extend>>
+UC_RETRY ..> UC_PAY : <<extend>>
+UC_REFUND ..> UC_PAY : <<extend>>
+UC_DIFF ..> UC_RECON : <<extend>>
+
+note right of UC_REFUND
+  Extends Pay bill when
+  the payment becomes Failed.
+end note
+@enduml
