@@ -1,11 +1,235 @@
 ' 🗄️ PayLink - Database ER Diagram
-' TODO (Salma):
-' 1. Identify the required database entities.
-' 2. Define table attributes.
-' 3. Define primary keys and foreign keys.
-' 4. Define relationships and cardinalities.
-' 5. Include wallet and ledger structures.
-' 6. Support payment lifecycle and idempotency.
-' 7. Include billers, services and transactions.
-' 8. Add necessary constraints.
-' 9. Ensure consistency with the domain model.
+-------------------------------------------------
+@startuml
+' PayLink - Database ER Diagram
+' Checklist (Salma):
+' [x] 1. Entities identified (15 tables)
+' [x] 2. Attributes defined
+' [x] 3. PK / FK defined
+' [x] 4. Relationships and cardinalities defined
+' [x] 5. Wallet and ledger structure (no balance column)
+' [x] 6. Payment lifecycle (state + payment_history) and idempotency (idempotency_keys)
+' [x] 7. Billers, services and transactions
+' [x] 8. Constraints listed in the notes
+' [x] 9. Consistent with the domain class diagram (see mapping note)
+
+title PayLink - ER Diagram
+hide circle
+skinparam linetype ortho
+
+' ---------- Accounts and Wallet ----------
+entity users {
+  * id : uuid <<PK>>
+  --
+  * name : varchar
+  * phone : varchar <<UNIQUE>>
+  * role : varchar
+  * verification_level : varchar
+  * blocked : boolean
+}
+
+entity wallets {
+  * id : uuid <<PK>>
+  --
+  * user_id : uuid <<FK>>
+  * owner_type : varchar
+}
+
+entity ledger_entries {
+  * id : uuid <<PK>>
+  --
+  * wallet_id : uuid <<FK>>
+  payment_id : uuid <<FK>>
+  * type : varchar
+  * bucket : varchar
+  * amount : numeric(12,2)
+  * created_at : timestamp
+}
+
+entity holds {
+  * id : uuid <<PK>>
+  --
+  * wallet_id : uuid <<FK>>
+  * payment_id : uuid <<FK, UNIQUE>>
+  * amount : numeric(12,2)
+  * status : varchar
+}
+
+' ---------- Biller Catalog ----------
+entity billers {
+  * id : uuid <<PK>>
+  --
+  * name : varchar <<UNIQUE>>
+  * protocol : varchar
+  * active : boolean
+}
+
+entity biller_services {
+  * id : uuid <<PK>>
+  --
+  * biller_id : uuid <<FK>>
+  * name : varchar
+  * min_amount : numeric(12,2)
+  * max_amount : numeric(12,2)
+  * active : boolean
+}
+
+entity service_fields {
+  * id : uuid <<PK>>
+  --
+  * service_id : uuid <<FK>>
+  * field_name : varchar
+  * required : boolean
+}
+
+entity fee_rules {
+  * id : uuid <<PK>>
+  --
+  * service_id : uuid <<FK>>
+  * type : varchar
+  * value : numeric(12,2)
+  promo_start : date
+  promo_end : date
+}
+
+' ---------- Payments ----------
+entity payments {
+  * id : uuid <<PK>>
+  --
+  * reference : varchar <<UNIQUE>>
+  * wallet_id : uuid <<FK>>
+  * service_id : uuid <<FK>>
+  agent_id : uuid <<FK users>>
+  * amount : numeric(12,2)
+  * fee : numeric(12,2)
+  * total : numeric(12,2)
+  * state : varchar
+  biller_reference : varchar
+  * created_at : timestamp
+}
+
+entity payment_history {
+  * id : uuid <<PK>>
+  --
+  * payment_id : uuid <<FK>>
+  from_state : varchar
+  * to_state : varchar
+  * at : timestamp
+}
+
+entity idempotency_keys {
+  * id : uuid <<PK>>
+  --
+  * idempotency_key : varchar <<UNIQUE>>
+  * user_id : uuid <<FK>>
+  * payment_id : uuid <<FK>>
+  * created_at : timestamp
+}
+
+entity commissions {
+  * id : uuid <<PK>>
+  --
+  * payment_id : uuid <<FK, UNIQUE>>
+  * agent_id : uuid <<FK users>>
+  * amount : numeric(12,2)
+}
+
+' ---------- Notifications / Reconciliation / Audit ----------
+entity notifications {
+  * id : uuid <<PK>>
+  --
+  * user_id : uuid <<FK>>
+  payment_id : uuid <<FK>>
+  * channel : varchar
+  * status : varchar
+  * attempts : int
+}
+
+entity settlement_files {
+  * id : uuid <<PK>>
+  --
+  * biller_id : uuid <<FK>>
+  * file_date : date
+}
+
+entity reconciliation_differences {
+  * id : uuid <<PK>>
+  --
+  * file_id : uuid <<FK>>
+  payment_id : uuid <<FK>>
+  * description : varchar
+}
+
+entity audit_log {
+  * id : uuid <<PK>>
+  --
+  * who : varchar
+  * action : varchar
+  * reason : varchar
+  * at : timestamp
+}
+
+' ---------- Relationships ----------
+users ||--o{ wallets : owns
+wallets ||--o{ ledger_entries : has
+wallets ||--o{ holds : reserves
+wallets ||--o{ payments : "paid from"
+payments ||--o{ ledger_entries : creates
+payments ||--o| holds : has
+billers ||--o{ biller_services : offers
+biller_services ||--o{ service_fields : requires
+biller_services ||--o{ fee_rules : "priced by"
+biller_services ||--o{ payments : "paid for"
+users |o--o{ payments : "agent"
+payments ||--o{ payment_history : "tracked by"
+users ||--o{ idempotency_keys : sends
+payments ||--o{ idempotency_keys : "result of"
+payments ||--o| commissions : earns
+users ||--o{ commissions : "agent gets"
+users ||--o{ notifications : receives
+payments |o--o{ notifications : triggers
+billers ||--o{ settlement_files : sends
+settlement_files ||--o{ reconciliation_differences : contains
+payments |o--o{ reconciliation_differences : "flagged in"
+
+' ---------- Notes ----------
+note top of wallets
+  **Wallet / ledger:** no balance column.
+  available = SUM(amount) where bucket = 'AVAILABLE'
+  held      = SUM(amount) where bucket = 'HELD'
+  Ledger rows are only inserted, never updated.
+end note
+
+note right of idempotency_keys
+  **Idempotency:** same key sent again
+  -> find row -> return the stored payment.
+end note
+
+note right of payments
+  **Lifecycle:** state is one of
+  INITIATED, FUNDS_HELD, SENT_TO_BILLER,
+  COMPLETED, FAILED, UNKNOWN,
+  REJECTED, REFUNDED.
+  Every change adds a payment_history row.
+end note
+
+note bottom of audit_log
+  **Constraints**
+  - UNIQUE: users.phone, payments.reference, idempotency_keys.idempotency_key
+  - CHECK: ledger amount <> 0, payments.amount > 0
+  - CHECK: min_amount <= max_amount
+  - CHECK: state IN (the 8 states above)
+  - NOT NULL on all * columns, all FKs enforced
+  - Money = NUMERIC(12,2), never float
+  - Wallet row locked while creating a hold,
+    so balance can never go negative
+end note
+
+note bottom of settlement_files
+  **Domain model mapping**
+  User, Wallet, LedgerEntry, Biller, BillerService,
+  Payment, Notification, SettlementFile, AuditLog
+  = same-named classes. FeeStrategy data = fee_rules.
+  PaymentState = payments.state.
+end note
+@enduml

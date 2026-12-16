@@ -1,9 +1,67 @@
 ' ↩️ PayLink - Refund Sequence Diagram
-' TODO (Salma):
-' 1. Identify refund participants.
-' 2. Show the refund request.
-' 3. Verify payment eligibility for refund.
-' 4. Show the refund approval process where applicable.
-' 5. Show wallet and ledger updates.
-' 6. Update the payment state.
-' 7. Show customer notification.
+---------------------------------------------
+@startuml
+' PayLink - Refund Sequence Diagram
+' Checklist:
+' [x] 1. Refund participants identified
+' [x] 2. Refund request
+' [x] 3. Eligibility check
+' [x] 4. Approval (where applicable)
+' [x] 5. Wallet and ledger updates
+' [x] 6. Payment state updated
+' [x] 7. Customer notification
+
+title Sequence Diagram - Refund a Failed Payment
+autonumber
+
+participant "Biller / Retry job /\nReconciliation" as Trigger
+participant "PaymentService" as PS
+participant "WalletService" as Wallet
+database "Ledger" as Ledger
+participant "AuditLog" as Audit
+participant "NotificationService" as Notif
+actor Customer
+
+== 1. Refund request ==
+Trigger -> PS : payment failed (refund request)
+note right of Trigger
+  Examples: biller refused, or Unknown
+  became Failed after retry / reconciliation
+end note
+
+== 2. Check eligibility ==
+PS -> PS : load payment, read state
+alt state is Failed and hold is still active
+  note right of PS : eligible
+
+  == 3. Approval ==
+  note over PS
+    No manual approval for a failed payment:
+    the biller did not get the money, so the
+    refund is automatic.
+    (A refund of a Completed payment, FR-27,
+    needs support approval. Separate flow.)
+  end note
+
+  == 4. Wallet and ledger update ==
+  PS -> Wallet : releaseHold(paymentId)
+  Wallet -> Ledger : insert entries\n(held -352.50, available +352.50)
+  Ledger --> Wallet : saved
+  Wallet --> PS : hold released
+
+  == 5. Update state ==
+  PS -> PS : state = Refunded
+  PS -> Audit : log (who = system, when, why = biller refused)
+
+  == 6. Notify customer ==
+  PS -> Notif : send refund message
+  Notif -> Customer : SMS + push\n"payment failed, money returned"
+
+else state is Unknown
+  PS -> PS : not eligible, keep money held
+  note right of PS : Unknown is never refunded automatically.\nWait for confirmation or reconciliation.
+else state is Completed, Refunded or Rejected
+  PS -> Audit : log ignored request
+  note right of PS : no second refund,\nso no double credit
+end
+@enduml
