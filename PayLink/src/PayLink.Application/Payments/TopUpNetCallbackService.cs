@@ -1,4 +1,4 @@
-using PayLink.Application.Notifications;
+﻿using PayLink.Application.Notifications;
 using PayLink.Application.Wallets;
 using PayLink.Domain.Constants;
 using PayLink.Domain.Entities;
@@ -11,15 +11,21 @@ public sealed class TopUpNetCallbackService
     private readonly IPaymentRepository _paymentRepository;
     private readonly IWalletRepository _walletRepository;
     private readonly IPaymentNotificationService? _notificationService;
+    private readonly IPaymentRetryScheduleRepository? _retryScheduleRepository;
+    private readonly IPaymentNotificationOutbox? _notificationOutbox;
 
     public TopUpNetCallbackService(
         IPaymentRepository paymentRepository,
         IWalletRepository walletRepository,
-        IPaymentNotificationService? notificationService = null)
+        IPaymentNotificationService? notificationService = null,
+        IPaymentRetryScheduleRepository? retryScheduleRepository = null,
+        IPaymentNotificationOutbox? notificationOutbox = null)
     {
         _paymentRepository = paymentRepository;
         _walletRepository = walletRepository;
         _notificationService = notificationService;
+        _retryScheduleRepository = retryScheduleRepository;
+        _notificationOutbox = notificationOutbox;
     }
 
     public async Task<Payment> HandleAsync(
@@ -44,7 +50,11 @@ public sealed class TopUpNetCallbackService
             : PaymentStatus.Failed;
 
         if (payment.Status == targetStatus)
+        {
+            await DeactivateRetryScheduleAsync(payment.Id);
+            await _paymentRepository.SaveChangesAsync();
             return payment;
+        }
 
         if (payment.Status != PaymentStatus.Unknown)
             throw new InvalidOperationException(
@@ -58,16 +68,39 @@ public sealed class TopUpNetCallbackService
         if (succeeded)
         {
             wallet.CaptureFunds(payment.Total, payment.Id);
+            payment.TransitionTo(PaymentStatus.Completed);
         }
         else
         {
             wallet.ReleaseFunds(payment.Total, payment.Id);
+            payment.TransitionTo(PaymentStatus.Failed);
         }
 
-        payment.TransitionTo(targetStatus);
+        await DeactivateRetryScheduleAsync(payment.Id);
+
+        if (_notificationOutbox is not null)
+        {
+            if (succeeded)
+            {
+                _notificationOutbox.AddPaymentCompleted(
+                    payment.Id,
+                    payment.Reference);
+            }
+            else
+            {
+                _notificationOutbox.AddPaymentFailed(
+                    payment.Id,
+                    payment.Reference,
+                    message ?? "TopUpNet reported that the payment failed.");
+            }
+        }
+
+        // Payment, wallet ledger entries, retry deactivation
+        // and notification event share the same DbContext save.
         await _paymentRepository.SaveChangesAsync();
 
-        if (_notificationService is not null)
+        if (_notificationOutbox is null &&
+            _notificationService is not null)
         {
             try
             {
@@ -87,10 +120,21 @@ public sealed class TopUpNetCallbackService
             }
             catch (Exception)
             {
-                // A notification failure must not reverse callback processing.
+                // Notification failure must not reverse callback processing.
             }
         }
 
         return payment;
+    }
+
+    private async Task DeactivateRetryScheduleAsync(Guid paymentId)
+    {
+        if (_retryScheduleRepository is null)
+            return;
+
+        var schedule =
+            await _retryScheduleRepository.GetByPaymentIdAsync(paymentId);
+
+        schedule?.Deactivate();
     }
 }

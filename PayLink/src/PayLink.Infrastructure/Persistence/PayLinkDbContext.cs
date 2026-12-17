@@ -15,6 +15,8 @@ public sealed class PayLinkDbContext : DbContext
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<PaymentRetrySchedule> PaymentRetrySchedules => Set<PaymentRetrySchedule>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,6 +26,8 @@ public sealed class PayLinkDbContext : DbContext
         ConfigureWallet(modelBuilder);
         ConfigurePayment(modelBuilder);
         ConfigureLedgerEntry(modelBuilder);
+        ConfigurePaymentRetrySchedule(modelBuilder);
+        ConfigureOutboxMessage(modelBuilder);
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
@@ -109,6 +113,54 @@ public sealed class PayLinkDbContext : DbContext
             .OnDelete(DeleteBehavior.Restrict);
     }
 
+    private static void ConfigurePaymentRetrySchedule(ModelBuilder modelBuilder)
+    {
+        var schedule = modelBuilder.Entity<PaymentRetrySchedule>();
+
+        schedule.ToTable("PaymentRetrySchedules");
+        schedule.HasKey(s => s.Id);
+
+        schedule.Property(s => s.LastResult)
+            .HasMaxLength(500);
+
+        schedule.HasIndex(s => s.PaymentId)
+            .IsUnique();
+
+        schedule.HasIndex(s => new { s.IsActive, s.NextRetryAtUtc });
+
+        schedule.HasOne<Payment>()
+            .WithOne()
+            .HasForeignKey<PaymentRetrySchedule>(s => s.PaymentId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static void ConfigureOutboxMessage(ModelBuilder modelBuilder)
+    {
+        var message = modelBuilder.Entity<OutboxMessage>();
+
+        message.ToTable("OutboxMessages");
+        message.HasKey(m => m.Id);
+
+        message.Property(m => m.EventType)
+            .IsRequired()
+            .HasMaxLength(150);
+
+        message.Property(m => m.Payload)
+            .IsRequired();
+
+        message.Property(m => m.LastError)
+            .HasMaxLength(500);
+
+        message.Ignore(m => m.IsProcessed);
+        message.Ignore(m => m.IsDeadLetter);
+
+        message.HasIndex(m => new
+        {
+            m.ProcessedAtUtc,
+            m.DeadLetteredAtUtc,
+            m.NextAttemptAtUtc
+        });
+    }
     private static void ConfigureLedgerEntry(ModelBuilder modelBuilder)
     {
         var entry = modelBuilder.Entity<LedgerEntry>();

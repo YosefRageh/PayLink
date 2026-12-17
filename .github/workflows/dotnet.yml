@@ -31,6 +31,9 @@ jobs:
       - name: Run tests with coverage
         run: dotnet test PayLink/PayLink.slnx --no-build --configuration Release --collect:"XPlat Code Coverage" --settings PayLink/coverlet.runsettings --results-directory PayLink/TestResults
 
+      - name: Enforce Domain coverage threshold
+        shell: pwsh
+        run: ./scripts/check-domain-coverage.ps1 -CoverageDirectory PayLink/TestResults -Threshold 70
       - name: Build Docker image
         run: docker build --tag paylink-api:${{ github.sha }} --file Dockerfile .
 

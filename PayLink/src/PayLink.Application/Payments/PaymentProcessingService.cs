@@ -1,4 +1,4 @@
-using PayLink.Application.Common;
+﻿using PayLink.Application.Common;
 using PayLink.Application.Notifications;
 using PayLink.Application.Wallets;
 using PayLink.Domain.Entities;
@@ -13,19 +13,25 @@ public sealed class PaymentProcessingService
     private readonly IBillerGatewayResolver _billerGatewayResolver;
     private readonly IPaymentNotificationService? _notificationService;
     private readonly BillerRetryPolicy _retryPolicy;
+    private readonly IPaymentRetryScheduleRepository? _retryScheduleRepository;
+    private readonly IPaymentNotificationOutbox? _notificationOutbox;
 
     public PaymentProcessingService(
         IPaymentRepository paymentRepository,
         IWalletRepository walletRepository,
         IBillerGatewayResolver billerGatewayResolver,
         IPaymentNotificationService? notificationService = null,
-        BillerRetryPolicy? retryPolicy = null)
+        BillerRetryPolicy? retryPolicy = null,
+        IPaymentRetryScheduleRepository? retryScheduleRepository = null,
+        IPaymentNotificationOutbox? notificationOutbox = null)
     {
         _paymentRepository = paymentRepository;
         _walletRepository = walletRepository;
         _billerGatewayResolver = billerGatewayResolver;
         _notificationService = notificationService;
         _retryPolicy = retryPolicy ?? new BillerRetryPolicy();
+        _retryScheduleRepository = retryScheduleRepository;
+        _notificationOutbox = notificationOutbox;
     }
 
     public async Task<Payment> ProcessAsync(CreatePaymentCommand command)
@@ -67,7 +73,6 @@ public sealed class PaymentProcessingService
         wallet.HoldFunds(payment.Total, payment.Id);
         payment.TransitionTo(PaymentStatus.FundsHeld);
 
-        // TryAdd performs the repository's atomic idempotency check.
         if (!_paymentRepository.TryAdd(payment))
         {
             wallet.ReleaseFunds(payment.Total, payment.Id);
@@ -108,8 +113,6 @@ public sealed class PaymentProcessingService
             }
             catch (Exception)
             {
-                // The biller may have processed the payment.
-                // Keep funds held and never resend automatically.
                 return await MarkUnknownAsync(payment);
             }
         }
@@ -119,11 +122,26 @@ public sealed class PaymentProcessingService
             case BillerOutcome.Success:
                 wallet.CaptureFunds(payment.Total, payment.Id);
                 payment.TransitionTo(PaymentStatus.Completed);
+
+                if (_notificationOutbox is not null)
+                {
+                    _notificationOutbox.AddPaymentCompleted(
+                        payment.Id,
+                        payment.Reference);
+                }
                 break;
 
             case BillerOutcome.Failed:
                 wallet.ReleaseFunds(payment.Total, payment.Id);
                 payment.TransitionTo(PaymentStatus.Failed);
+
+                if (_notificationOutbox is not null)
+                {
+                    _notificationOutbox.AddPaymentFailed(
+                        payment.Id,
+                        payment.Reference,
+                        result.Message ?? "Payment was rejected by the biller.");
+                }
                 break;
 
             case BillerOutcome.Unknown:
@@ -134,30 +152,13 @@ public sealed class PaymentProcessingService
                     "Unsupported biller outcome.");
         }
 
+        // Payment, wallet ledger entries and outbox event
+        // are persisted through the same scoped DbContext.
         await _paymentRepository.SaveChangesAsync();
 
-        if (_notificationService is not null)
+        if (_notificationOutbox is null)
         {
-            try
-            {
-                if (payment.Status == PaymentStatus.Completed)
-                {
-                    await _notificationService.NotifyPaymentCompletedAsync(
-                        payment.Id,
-                        payment.Reference);
-                }
-                else
-                {
-                    await _notificationService.NotifyPaymentFailedAsync(
-                        payment.Id,
-                        payment.Reference,
-                        result.Message ?? "Payment was rejected by the biller.");
-                }
-            }
-            catch (Exception)
-            {
-                // Notification failures must not reverse finalized payments.
-            }
+            await NotifyDirectlyAsync(payment, result.Message);
         }
 
         return payment;
@@ -165,20 +166,47 @@ public sealed class PaymentProcessingService
 
     private async Task<Payment> MarkUnknownAsync(Payment payment)
     {
+        var nowUtc = DateTimeOffset.UtcNow;
+        var retryTimes = _retryPolicy.GetRetrySchedule(nowUtc);
+
         payment.TransitionTo(PaymentStatus.Unknown);
+
+        if (_retryScheduleRepository is not null)
+        {
+            var existingSchedule =
+                await _retryScheduleRepository.GetByPaymentIdAsync(payment.Id);
+
+            if (existingSchedule is null)
+            {
+                var retrySchedule = PaymentRetrySchedule.Create(
+                    payment.Id,
+                    retryTimes[0],
+                    nowUtc);
+
+                _retryScheduleRepository.Add(retrySchedule);
+            }
+        }
+
+        if (_notificationOutbox is not null)
+        {
+            _notificationOutbox.AddPaymentPending(
+                payment.Id,
+                payment.Reference,
+                retryTimes);
+        }
+
+        // Payment status, retry schedule and notification event
+        // are saved together through the same scoped DbContext.
         await _paymentRepository.SaveChangesAsync();
 
-        if (_notificationService is not null)
+        if (_notificationOutbox is null)
         {
             try
             {
-                var schedule = _retryPolicy.GetRetrySchedule(
-                    DateTimeOffset.UtcNow);
-
-                await _notificationService.NotifyPaymentPendingAsync(
+                await _notificationService?.NotifyPaymentPendingAsync(
                     payment.Id,
                     payment.Reference,
-                    schedule);
+                    retryTimes)!;
             }
             catch (Exception)
             {
@@ -186,8 +214,36 @@ public sealed class PaymentProcessingService
             }
         }
 
-        // No automatic refund and no duplicate biller submission.
         return payment;
+    }
+
+    private async Task NotifyDirectlyAsync(
+        Payment payment,
+        string? message)
+    {
+        if (_notificationService is null)
+            return;
+
+        try
+        {
+            if (payment.Status == PaymentStatus.Completed)
+            {
+                await _notificationService.NotifyPaymentCompletedAsync(
+                    payment.Id,
+                    payment.Reference);
+            }
+            else
+            {
+                await _notificationService.NotifyPaymentFailedAsync(
+                    payment.Id,
+                    payment.Reference,
+                    message ?? "Payment was rejected by the biller.");
+            }
+        }
+        catch (Exception)
+        {
+            // Notification failures must not reverse finalized payments.
+        }
     }
 
     private static void EnsureSameRequest(
