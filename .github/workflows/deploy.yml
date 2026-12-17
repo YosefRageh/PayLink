@@ -106,7 +106,6 @@ jobs:
 
           $deployDir = Join-Path $env:RUNNER_TEMP 'paylink-deploy'
           $composeFile = Join-Path $deployDir 'docker-compose.deploy.yml'
-          $envFile = Join-Path $deployDir '.env'
           if (-not (Test-Path $composeFile)) { throw 'Deployment Compose file was not downloaded.' }
 
           docker version
@@ -114,24 +113,36 @@ jobs:
           docker compose version
           if ($LASTEXITCODE -ne 0) { throw 'Docker Compose v2 is unavailable on the self-hosted runner.' }
 
-          $projectName = (docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' paylink-sqlserver).Trim()
-          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($projectName)) { throw 'Could not determine the existing PayLink Compose project from paylink-sqlserver.' }
-          Write-Host "Using existing Compose project: $projectName"
+          $sql = docker inspect paylink-sqlserver | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $sql[0].State.Status -ne 'running') { throw 'The existing paylink-sqlserver container is not running.' }
 
-          $envContent = "PAYLINK_DB_PASSWORD=$($env:PAYLINK_DB_PASSWORD)`nIMAGE_TAG=$($env:IMAGE_TAG)`n"
-          [System.IO.File]::WriteAllText($envFile, $envContent, (New-Object System.Text.UTF8Encoding($false)))
+          $networkNames = @($sql[0].NetworkSettings.Networks.PSObject.Properties | ForEach-Object { $_.Name })
+          if ($networkNames -notcontains 'assin_sda_default') { throw 'The existing SQL Server is not connected to assin_sda_default.' }
+
+          $sqlAliases = @($sql[0].NetworkSettings.Networks.'assin_sda_default'.Aliases)
+          if ($sqlAliases -notcontains 'sqlserver') { throw 'The existing SQL Server network alias sqlserver was not found.' }
+
+          docker network inspect assin_sda_default
+          if ($LASTEXITCODE -ne 0) { throw 'The existing assin_sda_default Docker network was not found.' }
+
+          $env:GHCR_TOKEN | docker login ghcr.io --username $env:GHCR_USERNAME --password-stdin
+          if ($LASTEXITCODE -ne 0) { throw 'Could not authenticate to GitHub Container Registry.' }
 
           try {
-            $env:GHCR_TOKEN | docker login ghcr.io --username $env:GHCR_USERNAME --password-stdin
-            if ($LASTEXITCODE -ne 0) { throw 'Could not authenticate to GitHub Container Registry.' }
-
-            docker compose --project-name $projectName --env-file $envFile -f $composeFile pull paylink-api
+            docker compose --project-name paylink-deploy -f $composeFile pull paylink-api
             if ($LASTEXITCODE -ne 0) { throw 'Could not pull the tested PayLink API image.' }
 
-            docker compose --project-name $projectName --env-file $envFile -f $composeFile up -d
-            if ($LASTEXITCODE -ne 0) { throw 'Docker Compose deployment failed.' }
+            # Replace only the API container. SQL Server and its persistent volume are not managed by this Compose file.
+            $existingApi = docker inspect paylink-api 2>$null
+            if ($LASTEXITCODE -eq 0) {
+              docker rm -f paylink-api
+              if ($LASTEXITCODE -ne 0) { throw 'Could not replace the existing PayLink API container.' }
+            }
 
-            docker compose --project-name $projectName --env-file $envFile -f $composeFile ps
+            docker compose --project-name paylink-deploy -f $composeFile up -d
+            if ($LASTEXITCODE -ne 0) { throw 'Docker Compose could not start the PayLink API container.' }
+
+            docker compose --project-name paylink-deploy -f $composeFile ps
             if ($LASTEXITCODE -ne 0) { throw 'Could not read deployment container status.' }
 
             $healthy = $false
@@ -150,6 +161,5 @@ jobs:
             Write-Host 'PayLink deployment is healthy. Health and OpenAPI checks passed.' -ForegroundColor Green
           }
           finally {
-            Remove-Item $envFile -Force -ErrorAction SilentlyContinue
             docker logout ghcr.io | Out-Null
           }
