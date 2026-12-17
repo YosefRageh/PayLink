@@ -2,3 +2,13 @@
 **/bin/
 **/obj/
 *.csproj.user
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+/PayLink/paylink-sqlserver-backup.tar.gz
+
+# Test results
+**/TestResults/
+

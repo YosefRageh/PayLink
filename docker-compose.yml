@@ -10,6 +10,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=PayLinkDb;User Id=sa;Password=${PAYLINK_DB_PASSWORD};TrustServerCertificate=True;Encrypt=True"
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -21,7 +22,7 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: "PayLink_Dev2026!Secure"
+      MSSQL_SA_PASSWORD: "${PAYLINK_DB_PASSWORD}"
     ports:
       - "1433:1433"
     volumes:
@@ -35,7 +36,7 @@ services:
         - -U
         - sa
         - -P
-        - "PayLink_Dev2026!Secure"
+        - "${PAYLINK_DB_PASSWORD}"
         - -C
         - -Q
         - SELECT 1
@@ -47,3 +48,4 @@ services:
 
 volumes:
   sqlserver-data:
+    name: paylink-sqlserver-data

@@ -1,8 +1,7 @@
-name: PayLink CI
+﻿name: PayLink CI
 
 on:
   push:
-
   pull_request:
     branches:
       - main
@@ -29,5 +28,16 @@ jobs:
       - name: Build solution
         run: dotnet build PayLink/PayLink.slnx --no-restore --configuration Release
 
-      - name: Run tests
-        run: dotnet test PayLink/PayLink.slnx --no-build --configuration Release
+      - name: Run tests with coverage
+        run: dotnet test PayLink/PayLink.slnx --no-build --configuration Release --collect:"XPlat Code Coverage" --results-directory PayLink/TestResults
+
+      - name: Build Docker image
+        run: docker build --tag paylink-api:${{ github.sha }} --file Dockerfile .
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paylink-code-coverage
+          path: PayLink/TestResults/**/coverage.cobertura.xml
+          if-no-files-found: warn
