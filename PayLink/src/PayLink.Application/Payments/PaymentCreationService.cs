@@ -1,4 +1,4 @@
-﻿
+
 using PayLink.Domain.Entities;
 
 namespace PayLink.Application.Payments;
@@ -66,8 +66,7 @@ public sealed class PaymentCreationService
     {
         var sameRequest =
             existingPayment.BillerServiceId == command.BillerServiceId &&
-            existingPayment.Amount == command.Amount &&
-            existingPayment.Fee == command.Fee;
+            existingPayment.Amount == command.Amount;
 
         if (!sameRequest)
         {

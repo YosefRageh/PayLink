@@ -1,6 +1,7 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using PayLink.Application.Payments;
 using PayLink.Domain.Entities;
+using PayLink.Domain.Enums;
 
 namespace PayLink.Infrastructure.Payments;
 
@@ -39,6 +40,20 @@ public sealed class InMemoryPaymentRepository : IPaymentRepository
             throw new InvalidOperationException(
                 "A payment with this idempotency key already exists.");
         }
+    }
+
+    public Task<IReadOnlyList<Payment>> GetByBillerAndStatusAsync(
+        Guid billerServiceId,
+        PaymentStatus status)
+    {
+        IReadOnlyList<Payment> payments = _payments.Values
+            .Where(payment =>
+                payment.BillerServiceId == billerServiceId &&
+                payment.Status == status)
+            .OrderBy(payment => payment.Reference)
+            .ToList();
+
+        return Task.FromResult(payments);
     }
 
     public Task SaveChangesAsync()

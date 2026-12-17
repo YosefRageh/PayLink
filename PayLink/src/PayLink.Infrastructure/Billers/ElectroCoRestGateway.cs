@@ -6,9 +6,10 @@ namespace PayLink.Infrastructure.Billers;
 
 public sealed class ElectroCoRestGateway : IBillerGateway
 {
-    public Task<BillerResult> SendAsync(Payment payment)
+    public Task<BillerResult> SendAsync(Payment payment, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payment);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var request = new ElectroCoPaymentRequest(
             payment.Id,

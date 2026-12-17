@@ -12,3 +12,6 @@
 # Test results
 **/TestResults/
 
+
+# Local working backups
+PayLink/_backup_*/

@@ -1,28 +1,49 @@
-
 # PayLink
 
-PayLink is a bill payment and digital wallet system designed to support secure transactions, wallet management, and integration with multiple service providers.
+PayLink is a digital wallet and bill-payment backend built with ASP.NET Core and .NET 10. It supports wallet ledger operations, payment processing, idempotency, service-fee calculation, and multiple biller integration adapters.
 
-## Project Structure
+## Architecture
 
-    PayLink/
-    ├── src/
-    │   ├── PayLink.API/
-    │   ├── PayLink.Application/
-    │   ├── PayLink.Domain/
-    │   └── PayLink.Infrastructure/
-    └── tests/
-        └── PayLink.Tests/
+The solution follows a Layered Monolithic Architecture:
+
+- **PayLink.API** – HTTP endpoints, application startup, and dependency injection.
+- **PayLink.Application** – payment workflows, fee calculation, callback handling, and settlement export.
+- **PayLink.Domain** – payment and wallet entities, ledger operations, and business rules.
+- **PayLink.Infrastructure** – database persistence and biller/notification implementations.
+- **PayLink.Tests** – automated domain, application, and infrastructure tests.
+
+## Main Implemented Capabilities
+
+- Payment lifecycle and validated state transitions.
+- Idempotency key handling for payment requests.
+- Wallet available and held balances derived from ledger entries.
+- Hold, capture, and release operations.
+- Configurable service-fee calculation and promotional fee rules.
+- Biller adapter implementations for ElectroCo, AquaCo, TopUpNet, and NetCo.
+- TopUpNet asynchronous callback handling with duplicate-outcome protection.
+- Timeout handling and retry scheduling for uncertain payments.
+- CSV export of completed NetCo payments.
+- Logging-based payment notifications.
+
+**Integration note:** Current biller adapters use simulated/local implementations. They are not production connections to external biller APIs. Notifications are logged locally; external SMS and push services are not integrated. The retry policy calculates retry schedules, but automatic background re-query execution is not currently implemented.
 
 ## Prerequisites
 
 - .NET 10 SDK
 - Docker Desktop
-- SQL Server 2022 (for database development)
+- SQL Server 2022 when running with the database
 
-## Running with Docker
+## Running with Docker Compose
 
-From the repository root, run:
+Create a `.env` file in the repository root:
+
+```env
+PAYLINK_DB_PASSWORD=YourStrongPassword
+```
+
+Do not commit the `.env` file or expose its secrets.
+
+Run:
 
 ```bash
 docker compose up --build -d
@@ -33,7 +54,7 @@ The API will be available at:
 - API: http://localhost:8080
 - OpenAPI JSON: http://localhost:8080/openapi/v1.json
 
-To stop the containers:
+Stop the containers:
 
 ```bash
 docker compose stop
@@ -42,31 +63,49 @@ docker compose stop
 ## Running Locally
 
 ```bash
+dotnet restore PayLink/PayLink.slnx
 dotnet run --project PayLink/src/PayLink.API/PayLink.API.csproj
 ```
+
+Configure the database connection string and required callback secret through the appropriate application configuration or environment variables before using those features.
 
 ## Running Tests
 
 ```bash
-dotnet test PayLink/PayLink.slnx
+dotnet test PayLink/PayLink.slnx -c Release
 ```
+
+The test project covers domain behavior, payment processing, fee calculation, retry policy, callbacks, settlement export, and infrastructure behavior.
 
 ## Continuous Integration
 
-GitHub Actions automates:
+GitHub Actions workflow: `.github/workflows/dotnet.yml`
 
-- Dependency restoration
-- Solution build
-- Automated test execution
+The workflow performs:
 
-Workflow file: `.github/workflows/dotnet.yml`
+1. Dependency restoration.
+2. Formatting verification.
+3. Release build.
+4. Automated tests with code coverage collection.
+5. Docker image build.
+6. Coverage artifact upload.
 
-The workflow runs on pushes to the configured branches and pull requests targeting `main`.
+The workflow runs on pushes and pull requests targeting `main`.
 
 ## Documentation
 
-Project documentation and design diagrams are available in the `docs/` directory.
+Project documentation and design diagrams are available in the `docs/` directory:
 
-## Current Development Status
+- `docs/architecture.md`
+- `docs/requirements.md`
+- `docs/prompt-log.md`
 
-The project setup, Docker configuration, testing foundation, and CI workflow have been established. Application features and database integration are still under development.
+## Latest Local Verification
+
+The latest recorded local verification completed successfully:
+
+- Formatting verification passed.
+- Release build passed with zero warnings and zero errors.
+- 98 automated tests passed.
+
+These results refer to that verification run and should be refreshed after further code changes.

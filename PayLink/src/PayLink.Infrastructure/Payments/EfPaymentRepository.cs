@@ -1,6 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using PayLink.Application.Payments;
 using PayLink.Domain.Entities;
+using PayLink.Domain.Enums;
 using PayLink.Infrastructure.Persistence;
 
 namespace PayLink.Infrastructure.Payments;
@@ -58,6 +59,19 @@ public sealed class EfPaymentRepository : IPaymentRepository
     public void Add(Payment payment)
     {
         _dbContext.Payments.Add(payment);
+    }
+
+    public async Task<IReadOnlyList<Payment>> GetByBillerAndStatusAsync(
+        Guid billerServiceId,
+        PaymentStatus status)
+    {
+        return await _dbContext.Payments
+            .AsNoTracking()
+            .Where(payment =>
+                payment.BillerServiceId == billerServiceId &&
+                payment.Status == status)
+            .OrderBy(payment => payment.Reference)
+            .ToListAsync();
     }
 
     public async Task SaveChangesAsync()

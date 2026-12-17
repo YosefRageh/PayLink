@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PayLink.Application.Common;
 using PayLink.Application.Notifications;
 using PayLink.Application.Payments;
 using PayLink.Application.Wallets;
@@ -24,7 +25,18 @@ builder.Services.AddDbContext<PayLinkDbContext>(options =>
 
 builder.Services.AddScoped<IPaymentRepository, EfPaymentRepository>();
 builder.Services.AddScoped<PaymentCreationService>();
+builder.Services.AddScoped<PaymentFeeCalculator>(_ =>
+{
+    var feeConfiguration = builder.Configuration
+        .GetSection("Fees")
+        .Get<FeeConfiguration>() ?? new FeeConfiguration();
+
+    return new PaymentFeeCalculator(feeConfiguration);
+});
 builder.Services.AddScoped<PaymentProcessingService>();
+builder.Services.AddSingleton<BillerRetryPolicy>();
+builder.Services.AddScoped<TopUpNetCallbackService>();
+builder.Services.AddScoped<NetCoSettlementExportService>();
 builder.Services.AddScoped<IWalletRepository, EfWalletRepository>();
 
 builder.Services.AddScoped<

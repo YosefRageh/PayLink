@@ -6,9 +6,10 @@ namespace PayLink.Infrastructure.Billers;
 
 public sealed class TopUpNetAsyncGateway : IBillerGateway
 {
-    public Task<BillerResult> SendAsync(Payment payment)
+    public Task<BillerResult> SendAsync(Payment payment, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payment);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var request = new TopUpNetPaymentRequest(
             payment.Id,

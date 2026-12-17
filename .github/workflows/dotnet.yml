@@ -1,4 +1,4 @@
-﻿name: PayLink CI
+name: PayLink CI
 
 on:
   push:
@@ -29,7 +29,7 @@ jobs:
         run: dotnet build PayLink/PayLink.slnx --no-restore --configuration Release
 
       - name: Run tests with coverage
-        run: dotnet test PayLink/PayLink.slnx --no-build --configuration Release --collect:"XPlat Code Coverage" --results-directory PayLink/TestResults
+        run: dotnet test PayLink/PayLink.slnx --no-build --configuration Release --collect:"XPlat Code Coverage" --settings PayLink/coverlet.runsettings --results-directory PayLink/TestResults
 
       - name: Build Docker image
         run: docker build --tag paylink-api:${{ github.sha }} --file Dockerfile .

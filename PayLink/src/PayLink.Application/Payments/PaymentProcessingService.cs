@@ -1,7 +1,8 @@
+using PayLink.Application.Common;
+using PayLink.Application.Notifications;
+using PayLink.Application.Wallets;
 using PayLink.Domain.Entities;
 using PayLink.Domain.Enums;
-using PayLink.Application.Wallets;
-using PayLink.Application.Notifications;
 
 namespace PayLink.Application.Payments;
 
@@ -11,17 +12,20 @@ public sealed class PaymentProcessingService
     private readonly IWalletRepository _walletRepository;
     private readonly IBillerGatewayResolver _billerGatewayResolver;
     private readonly IPaymentNotificationService? _notificationService;
+    private readonly BillerRetryPolicy _retryPolicy;
 
     public PaymentProcessingService(
         IPaymentRepository paymentRepository,
         IWalletRepository walletRepository,
         IBillerGatewayResolver billerGatewayResolver,
-        IPaymentNotificationService? notificationService = null)
+        IPaymentNotificationService? notificationService = null,
+        BillerRetryPolicy? retryPolicy = null)
     {
         _paymentRepository = paymentRepository;
         _walletRepository = walletRepository;
         _billerGatewayResolver = billerGatewayResolver;
         _notificationService = notificationService;
+        _retryPolicy = retryPolicy ?? new BillerRetryPolicy();
     }
 
     public async Task<Payment> ProcessAsync(CreatePaymentCommand command)
@@ -63,7 +67,23 @@ public sealed class PaymentProcessingService
         wallet.HoldFunds(payment.Total, payment.Id);
         payment.TransitionTo(PaymentStatus.FundsHeld);
 
-        _paymentRepository.Add(payment);
+        // TryAdd performs the repository's atomic idempotency check.
+        if (!_paymentRepository.TryAdd(payment))
+        {
+            wallet.ReleaseFunds(payment.Total, payment.Id);
+            await _paymentRepository.SaveChangesAsync();
+
+            existing = _paymentRepository.FindByIdempotencyKey(
+                command.WalletId,
+                key);
+
+            if (existing is null)
+                throw new InvalidOperationException(
+                    "Payment could not be created. Please retry.");
+
+            EnsureSameRequest(existing, command);
+            return existing;
+        }
 
         await _paymentRepository.SaveChangesAsync();
 
@@ -72,15 +92,26 @@ public sealed class PaymentProcessingService
 
         BillerResult result;
 
-        try
+        using (var timeout = new CancellationTokenSource(
+                   _retryPolicy.RequestTimeout))
         {
-            result = await billerGateway.SendAsync(payment);
-        }
-        catch (Exception)
-        {
-            payment.TransitionTo(PaymentStatus.Unknown);
-            await _paymentRepository.SaveChangesAsync();
-            return payment;
+            try
+            {
+                result = await billerGateway.SendAsync(
+                    payment,
+                    timeout.Token);
+            }
+            catch (OperationCanceledException)
+                when (timeout.IsCancellationRequested)
+            {
+                return await MarkUnknownAsync(payment);
+            }
+            catch (Exception)
+            {
+                // The biller may have processed the payment.
+                // Keep funds held and never resend automatically.
+                return await MarkUnknownAsync(payment);
+            }
         }
 
         switch (result.Outcome)
@@ -95,22 +126,67 @@ public sealed class PaymentProcessingService
                 payment.TransitionTo(PaymentStatus.Failed);
                 break;
 
+            case BillerOutcome.Unknown:
+                return await MarkUnknownAsync(payment);
+
             default:
-                payment.TransitionTo(PaymentStatus.Unknown);
-                break;
+                throw new InvalidOperationException(
+                    "Unsupported biller outcome.");
         }
 
         await _paymentRepository.SaveChangesAsync();
 
-        if (result.Outcome == BillerOutcome.Failed &&
-            _notificationService is not null)
+        if (_notificationService is not null)
         {
-            await _notificationService.NotifyPaymentFailedAsync(
-                payment.Id,
-                payment.Reference,
-                result.Message ?? "Payment was rejected by the biller.");
+            try
+            {
+                if (payment.Status == PaymentStatus.Completed)
+                {
+                    await _notificationService.NotifyPaymentCompletedAsync(
+                        payment.Id,
+                        payment.Reference);
+                }
+                else
+                {
+                    await _notificationService.NotifyPaymentFailedAsync(
+                        payment.Id,
+                        payment.Reference,
+                        result.Message ?? "Payment was rejected by the biller.");
+                }
+            }
+            catch (Exception)
+            {
+                // Notification failures must not reverse finalized payments.
+            }
         }
 
+        return payment;
+    }
+
+    private async Task<Payment> MarkUnknownAsync(Payment payment)
+    {
+        payment.TransitionTo(PaymentStatus.Unknown);
+        await _paymentRepository.SaveChangesAsync();
+
+        if (_notificationService is not null)
+        {
+            try
+            {
+                var schedule = _retryPolicy.GetRetrySchedule(
+                    DateTimeOffset.UtcNow);
+
+                await _notificationService.NotifyPaymentPendingAsync(
+                    payment.Id,
+                    payment.Reference,
+                    schedule);
+            }
+            catch (Exception)
+            {
+                // Notification failures must not change payment state.
+            }
+        }
+
+        // No automatic refund and no duplicate biller submission.
         return payment;
     }
 
@@ -120,8 +196,7 @@ public sealed class PaymentProcessingService
     {
         var sameRequest =
             existing.BillerServiceId == command.BillerServiceId &&
-            existing.Amount == command.Amount &&
-            existing.Fee == command.Fee;
+            existing.Amount == command.Amount;
 
         if (!sameRequest)
         {

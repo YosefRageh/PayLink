@@ -1,4 +1,4 @@
-﻿using PayLink.Domain.Entities;
+using PayLink.Domain.Entities;
 
 namespace PayLink.Application.Payments;
 
@@ -13,4 +13,6 @@ public interface IPaymentRepository
     void Add(Payment payment);
 
     Task SaveChangesAsync();
+
+    Task<IReadOnlyList<Payment>> GetByBillerAndStatusAsync(Guid billerServiceId, PayLink.Domain.Enums.PaymentStatus status);
 }

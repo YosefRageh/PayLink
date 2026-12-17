@@ -6,4 +6,15 @@ public interface IPaymentNotificationService
         Guid paymentId,
         string reference,
         string reason);
+
+    Task NotifyPaymentCompletedAsync(
+        Guid paymentId,
+        string reference)
+        => Task.CompletedTask;
+
+    Task NotifyPaymentPendingAsync(
+        Guid paymentId,
+        string reference,
+        IReadOnlyList<DateTimeOffset> retryAtUtc)
+        => Task.CompletedTask;
 }

@@ -27,4 +27,30 @@ public sealed class LoggingPaymentNotificationService
 
         return Task.CompletedTask;
     }
+
+    public Task NotifyPaymentCompletedAsync(
+        Guid paymentId,
+        string reference)
+    {
+        _logger.LogInformation(
+            "Payment completion notification prepared. PaymentId: {PaymentId}, Reference: {Reference}",
+            paymentId,
+            reference);
+
+        return Task.CompletedTask;
+    }
+
+    public Task NotifyPaymentPendingAsync(
+        Guid paymentId,
+        string reference,
+        IReadOnlyList<DateTimeOffset> retryAtUtc)
+    {
+        _logger.LogInformation(
+            "Payment pending biller confirmation. PaymentId: {PaymentId}, Reference: {Reference}, Retry schedule: {RetrySchedule}",
+            paymentId,
+            reference,
+            string.Join(", ", retryAtUtc));
+
+        return Task.CompletedTask;
+    }
 }

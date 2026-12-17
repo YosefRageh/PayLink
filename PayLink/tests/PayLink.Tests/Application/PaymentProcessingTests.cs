@@ -1,4 +1,4 @@
-﻿using PayLink.Application.Payments;
+using PayLink.Application.Payments;
 using PayLink.Application.Wallets;
 using PayLink.Domain.Entities;
 using PayLink.Domain.Enums;
@@ -67,9 +67,16 @@ public class PaymentProcessingTests
                     "Payment already exists.");
         }
 
+        public Task<IReadOnlyList<Payment>> GetByBillerAndStatusAsync(
+            Guid billerServiceId,
+            PaymentStatus status)
+        {
+            IReadOnlyList<Payment> payments = Array.Empty<Payment>();
+            return Task.FromResult(payments);
+        }
+
         public Task SaveChangesAsync() => Task.CompletedTask;
     }
-
     private sealed class FakeWalletRepository : IWalletRepository
     {
         private readonly Wallet _wallet;
@@ -103,9 +110,10 @@ public class PaymentProcessingTests
             _throwException = throwException;
         }
 
-        public Task<BillerResult> SendAsync(Payment payment)
+        public Task<BillerResult> SendAsync(Payment payment, CancellationToken cancellationToken = default)
         {
             Calls++;
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (_throwException)
                 throw new TimeoutException("Biller request timed out.");
@@ -114,6 +122,19 @@ public class PaymentProcessingTests
         }
     }
 
+    private sealed class SlowBillerGateway : IBillerGateway
+    {
+        public int Calls { get; private set; }
+
+        public async Task<BillerResult> SendAsync(
+            Payment payment,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new BillerResult(BillerOutcome.Unknown);
+        }
+    }
     private sealed class FakeBillerGatewayResolver : IBillerGatewayResolver
     {
         private readonly Guid _billerServiceId;
@@ -212,6 +233,26 @@ public class PaymentProcessingTests
         Assert.Equal(102.50m, wallet.HeldBalance);
     }
 
+    [Fact]
+    public async Task ProcessAsync_WhenBillerTimesOut_ShouldKeepFundsHeldAndMarkUnknown()
+    {
+        var wallet = CreateFundedWallet();
+        var gateway = new SlowBillerGateway();
+
+        var service = new PaymentProcessingService(
+            new FakePaymentRepository(),
+            new FakeWalletRepository(wallet),
+            new FakeBillerGatewayResolver(BillerServiceId, gateway),
+            retryPolicy: new PayLink.Application.Common.BillerRetryPolicy(
+                TimeSpan.FromMilliseconds(25)));
+
+        var payment = await service.ProcessAsync(CreateCommand());
+
+        Assert.Equal(PaymentStatus.Unknown, payment.Status);
+        Assert.Equal(397.50m, wallet.AvailableBalance);
+        Assert.Equal(102.50m, wallet.HeldBalance);
+        Assert.Equal(1, gateway.Calls);
+    }
     [Fact]
     public async Task ProcessAsync_WithInsufficientBalance_ShouldThrowWithoutCallingBiller()
     {

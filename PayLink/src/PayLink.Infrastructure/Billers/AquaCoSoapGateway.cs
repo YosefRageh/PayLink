@@ -12,9 +12,10 @@ public sealed class AquaCoSoapGateway : IBillerGateway
     private static readonly XNamespace Aqua =
         "https://paylink.mock/aquaco";
 
-    public Task<BillerResult> SendAsync(Payment payment)
+    public Task<BillerResult> SendAsync(Payment payment, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payment);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var request = new XDocument(
             new XElement(Soap + "Envelope",
