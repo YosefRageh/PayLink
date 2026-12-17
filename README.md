@@ -25,7 +25,7 @@ The solution follows a Layered Monolithic Architecture:
 - CSV export of completed NetCo payments.
 - Logging-based payment notifications.
 
-**Integration note:** Current biller adapters use simulated/local implementations. They are not production connections to external biller APIs. Notifications are logged locally; external SMS and push services are not integrated. The retry policy calculates retry schedules, but automatic background re-query execution is not currently implemented.
+**Integration note:** Current biller adapters use simulated/local implementations; they are not production connections to external biller APIs. A background retry worker periodically checks the status of uncertain payments without blindly resubmitting payment requests. Notifications are logged locally; an external SMS or push provider is not configured.
 
 ## Prerequisites
 
@@ -102,10 +102,12 @@ Project documentation and design diagrams are available in the `docs/` directory
 
 ## Latest Local Verification
 
-The latest recorded local verification completed successfully:
+The latest recorded Release validation completed successfully:
 
 - Formatting verification passed.
-- Release build passed with zero warnings and zero errors.
-- 98 automated tests passed.
+- Release build completed with zero warnings and zero errors.
+- 111 automated tests passed.
+- Domain Logic line coverage was 88.88%, above the configured 70% threshold.
 
-These results refer to that verification run and should be refreshed after further code changes.
+For later commits, use the corresponding GitHub Actions run and its uploaded coverage artifact as the authoritative result.
+
