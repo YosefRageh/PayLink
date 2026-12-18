@@ -1,76 +1,87 @@
-# PayLink Docker Deployment
+# Deployment and local development
 
-## Prerequisites
+## Windows quick start
 
-- Docker Desktop with the Linux container engine and Docker Compose v2.
-- A .NET 10 SDK for local development and tests.
-- A local `.env` file beside `docker-compose.yml` containing the SQL Server password.
-- For automatic deployment: an online Windows x64 self-hosted GitHub Actions runner with the `paylink-deploy` label, connected to the same Docker engine as the running containers.
-- Repository Actions secret `PAYLINK_DB_PASSWORD`, containing the same SQL Server `sa` password used by the existing database.
-
-Do not commit `.env` or real credentials.
-
-## Local Docker Compose
+Prerequisites:
+- Windows 10/11
+- Docker Desktop using the Linux container engine
+- Internet connection on first run so Docker can download the SQL Server and .NET images
+- Git to clone the repository
+- .NET 10 SDK only if running tests locally (not required to run the containers)
 
 From the repository root:
 
 ```powershell
-docker compose config
-docker compose up -d --build
-docker compose ps
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start-paylink.ps1
 ```
 
-The API is exposed on port 8080. SQL Server uses port 1433 and persists data in the named volume `paylink-sqlserver-data`. The API applies EF Core migrations at startup when `Database:ApplyMigrations` is enabled in Compose.
+The script creates a local `.env` on first run with randomly generated demo-only credentials and unique names for the Compose project and SQL data volume. The `.env` file is ignored by Git. It selects available API and SQL host ports, validates the Compose file, builds the API image, starts SQL Server, waits for the database health check and API `/health`, and opens the website.
 
-## Health check
+Normally the website is `http://localhost:18080`; if that port is already in use, the script chooses another available port and prints the exact URL.
+
+## Lifecycle commands
+
+Check the stack:
 
 ```powershell
-Invoke-WebRequest http://localhost:8080/health -UseBasicParsing
-Invoke-WebRequest http://localhost:8080/openapi/v1.json -UseBasicParsing
+.\status-paylink.ps1
 ```
 
-A healthy response indicates the API is available and can connect to its configured database.
-
-## Logs
+Stop without deleting the database:
 
 ```powershell
-docker compose logs --tail 100 paylink-api
-docker compose logs --tail 100 sqlserver
+.\stop-paylink.ps1
 ```
 
-## Automatic deployment
-
-The `PayLink CI/CD` workflow runs on pushes to `main`:
-
-1. A GitHub-hosted runner restores, formats, builds, tests, enforces the Domain coverage threshold, and builds/publishes the API image to GitHub Container Registry (GHCR).
-2. The deployment job runs on the Windows x64 self-hosted runner labelled `paylink-deploy`.
-3. The job downloads the deployment Compose file as a workflow artifact; it does not check out the repository and does not require Git on the Windows deployment machine.
-4. The job connects to the existing Docker network `assin_sda_default` and uses the existing SQL Server network alias `sqlserver`.
-5. Only the API container is replaced. The existing SQL Server container and `paylink-sqlserver-data` volume are not managed by the deployment Compose file.
-6. The workflow verifies `/health` and `/openapi/v1.json` after deployment.
-
-The Windows deployment machine must remain powered on, connected to the internet, and running the Actions runner process (`run.cmd`). If the runner is offline, the deployment job waits for a matching runner. Keep the repository Actions secret `PAYLINK_DB_PASSWORD` synchronized with the SQL Server `sa` password.
-
-## Stop and rollback
-
-For local development, stop the stack without deleting the database volume:
+Start again:
 
 ```powershell
-docker compose down
+.\start-paylink.ps1
 ```
 
-For an application rollback, identify the last known-good revision in the GitHub web interface and create a reviewed revert pull request. Once the revert is merged to `main`, the CI/CD workflow builds and deploys the reverted API image. Verify `/health`, OpenAPI, and application logs.
+The stop script uses `docker compose stop`. It does not remove containers or the SQL Server volume. Do not run `docker compose down -v` unless intentionally deleting the local demo database.
 
-The SQL Server named volume is retained by `docker compose down`. Do not use `docker compose down -v` unless intentionally deleting the database volume. Database schema changes may need a forward-fix migration rather than a destructive rollback.
+## Services and persistence
 
-## Deployment options comparison
+- `api`: ASP.NET Core API and static frontend, built from the repository `Dockerfile`.
+- `sqlserver`: SQL Server 2022 Developer Edition.
+- EF Core migrations are applied at API startup (`Database:ApplyMigrations=true`).
+- The API seeds the four built-in biller services and default platform settings when they are missing.
+- SQL data is stored in a named Docker volume. Each clone generates a unique project and volume name in its local `.env`, so it does not collide with another project copy on the same machine.
+- Ports bind to `127.0.0.1` only. The demo API and SQL Server are not exposed to the local network.
 
-| Option | Cost profile | Scaling | Operational risk |
-|---|---|---|---|
-| Local Docker Compose | Lowest direct infrastructure cost when using existing team hardware; requires a machine to remain available | Limited to the deployment machine's CPU, memory, and storage | The team manages availability, backups, updates, monitoring, and recovery |
-| Managed application platform with managed SQL | Higher recurring or usage-based cost; less server administration | Easier application scaling and managed database growth | Less operating-system maintenance, but provider limits, configuration, and recurring cost must be monitored |
-| Cloud VM running Docker Compose | VM, storage, bandwidth, and backup costs | Scaling requires resizing the VM or adding and managing more instances | The team remains responsible for OS patching, Docker, database operations, security, backups, and recovery |
+The SQL Server host port is available for local tools if needed. The API connects to SQL Server over the private Compose network using the service name `sqlserver`.
 
-## Deployment verification
+## Secrets
 
-After deployment, confirm the GitHub Actions deployment job succeeded, the API `/health` endpoint returns HTTP 200, the OpenAPI document is reachable at `/openapi/v1.json`, and SQL Server remains healthy. Review application logs before treating a deployment as successful.
+The local start script creates the SQL password, Admin API key, TopUpNet mock callback secret, and ElectroCo mock signing secret. They are local demo values, not real payment-provider tokens.
+
+Never commit `.env`. See `SECURITY.md`. Real production credentials, if real providers are integrated in a future version, belong in GitHub Actions Secrets or a proper secret manager.
+
+## Run tests locally
+
+Install the .NET 10 SDK, then run:
+
+```powershell
+.\scripts\test-paylink.ps1
+```
+
+or:
+
+```powershell
+dotnet test PayLink/PayLink.slnx -c Release
+```
+
+The GitHub Actions workflow runs restore, formatting verification, Release build, tests with coverage, the 70% Domain coverage gate, Compose configuration validation, and Docker image build.
+
+## Troubleshooting
+
+- **Docker engine unavailable:** open Docker Desktop and wait for `Engine running`.
+- **First startup is slow:** SQL Server and .NET base images may need downloading; wait for the script's health result.
+- **Port conflict:** the first run chooses free ports. If a later unrelated service takes a saved port, stop that service or edit the corresponding `PAYLINK_API_PORT` / `PAYLINK_SQL_PORT` entries in local `.env`.
+- **Migration failure:** inspect `docker compose --project-name <PAYLINK_PROJECT_NAME> --env-file .env -f docker-compose.yml logs --tail 100 api`. Do not delete the volume as a first response.
+- **Database reset:** the named volume intentionally preserves data. Removing it deletes all local demo accounts and payments; only do this with explicit intent.
+
+## Deployment limitations
+
+This is a coursework/demo setup. Biller adapters, top-ups, and notifications are simulations. Registration is not protected by a full authentication system. Do not expose this application to the public internet or use real customer or payment data.

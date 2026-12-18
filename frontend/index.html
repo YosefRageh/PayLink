@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d241d">
+  <meta name="description" content="PayLink digital payments operations workspace">
+  <title>PayLink — Operations</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#overview" aria-label="PayLink home">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span class="brand-name">pay<span>link</span></span>
+      </a>
+
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="primary-nav">
+        <a class="nav-link is-active" href="#overview" data-section="overview">
+          <span class="nav-icon">⌂</span><span>Overview</span>
+        </a>
+        <a class="nav-link" href="#wallet" data-section="wallet">
+          <span class="nav-icon">◈</span><span>My wallet</span>
+        </a>
+        <a class="nav-link" href="#payments" data-section="payments">
+          <span class="nav-icon">↗</span><span>New payment</span><span class="nav-count">01</span>
+        </a>
+        <a class="nav-link" href="#reconciliation" data-section="reconciliation">
+          <span class="nav-icon">⇄</span><span>Reconciliation</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="support-card">
+          <div class="support-icon">?</div>
+          <div>
+            <strong>Need a hand?</strong>
+            <p>Check the setup guide for API connection details.</p>
+            <a href="README-AR.md" target="_blank" rel="noreferrer">Open setup guide <span>↗</span></a>
+          </div>
+        </div>
+        <div class="sidebar-foot">
+          <span class="live-dot"></span>
+          <span>PayLink workspace</span>
+          <span class="version">V2.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="mobile-scrim" id="mobileScrim"></div>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button mobile-menu" id="menuButton" aria-label="Open navigation" aria-expanded="false">
+            <span></span><span></span>
+          </button>
+          <div class="breadcrumb"><span>Workspace</span><b>/</b><strong id="breadcrumbTitle">Overview</strong></div>
+        </div>
+        <div class="topbar-actions">
+          <div class="connection-pill" id="connectionPill">
+            <span class="status-dot status-unknown" id="healthDot"></span>
+            <span id="healthText">Checking API</span>
+          </div>
+          <button class="icon-button theme-button" id="themeButton" aria-label="Switch color theme" title="Switch theme">
+            <svg id="themeGlyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"></svg>
+          </button>
+          <button class="avatar" id="profileButton" type="button" aria-label="Open profile" title="Profile">
+  <span class="avatar-initial" id="avatarInitial">P</span>
+</button>
+        </div>
+      </header>
+
+      <div class="page-wrap">
+        <section class="page-section" id="overview">
+          <div class="welcome-row">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> PAYMENT OPERATIONS</div>
+              <h1>Good day. <span>Let's move money.</span></h1>
+              <p class="welcome-copy">A clear view of your payment workspace and the tools you need to keep things moving.</p>
+            </div>
+            <div class="date-chip"><span class="calendar-icon">▦</span><span id="todayLabel">Today</span></div>
+          </div>
+
+          <section class="hero-panel">
+            <div class="hero-content">
+              <div class="hero-kicker"><span class="hero-kicker-dot"></span> YOUR PAYMENT WORKSPACE</div>
+              <h2>Payments, without<br><em>the friction.</em></h2>
+              <p>Start a bill payment, review the quote, and send the request securely through your PayLink API.</p>
+              <a class="button button-light" href="#payments">Create a payment <span>↗</span></a>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <div class="art-orbit orbit-one"></div>
+              <div class="art-orbit orbit-two"></div>
+              <div class="art-card card-back"><span class="mini-chip"></span><i></i><b></b></div>
+              <div class="art-card card-front">
+                <div class="art-card-top"><span class="art-brand">pay<span>link</span></span><span class="art-card-mark">•••</span></div>
+                <div class="art-number">•••• &nbsp; •••• &nbsp; •••• &nbsp; 2048</div>
+                <div class="art-card-bottom"><span>PAYMENTS MADE SIMPLE</span><strong>EGP</strong></div>
+              </div>
+              <div class="art-spark spark-one">✳</div>
+              <div class="art-spark spark-two">✦</div>
+            </div>
+            <div class="hero-index">01 <span>/ 03</span></div>
+          </section>
+
+          <div class="section-heading">
+            <div>
+              <div class="eyebrow">AT A GLANCE</div>
+              <h2>Workspace status</h2>
+            </div>
+            <span class="muted-meta">Live connection checks</span>
+          </div>
+
+          <div class="status-grid">
+            <article class="status-card">
+              <div class="status-card-top"><span class="metric-icon green-icon">⌁</span><span class="tiny-label">SYSTEM</span></div>
+              <div class="status-value" id="systemMetric">Checking</div>
+              <div class="status-description" id="systemDescription">Connecting to the PayLink API</div>
+              <div class="status-foot"><span class="mini-status-dot" id="systemMiniDot"></span><span id="systemFoot">Waiting for response</span></div>
+            </article>
+            <article class="status-card">
+              <div class="status-card-top"><span class="metric-icon sand-icon">◈</span><span class="tiny-label">PAYMENT FLOW</span></div>
+              <div class="status-value">Ready to start</div>
+              <div class="status-description">Quote and payment submission</div>
+              <div class="status-foot"><span class="foot-mark">↗</span><span>Uses your configured API</span></div>
+            </article>
+            <article class="status-card">
+              <div class="status-card-top"><span class="metric-icon blue-icon">⇄</span><span class="tiny-label">SETTLEMENT</span></div>
+              <div class="status-value">NetCo</div>
+              <div class="status-description">Settlement file reconciliation</div>
+              <div class="status-foot"><span class="foot-mark">↗</span><span>CSV upload workflow</span></div>
+            </article>
+          </div>
+
+          <div class="lower-grid">
+            <section class="panel next-step-panel">
+              <div class="panel-topline"><span class="panel-label">YOUR NEXT STEP</span><span class="panel-number">01</span></div>
+              <div class="next-step-body">
+                <div class="next-step-icon">↗</div>
+                <div>
+                  <h3>Make your first payment</h3>
+                  <p>Enter the wallet and biller service IDs, request a fee quote, then submit the payment.</p>
+                  <a class="text-link" href="#payments">Go to payment form <span>→</span></a>
+                </div>
+              </div>
+            </section>
+            <section class="panel api-panel">
+              <div class="panel-topline"><span class="panel-label">API CONNECTION</span><button class="text-button" id="refreshHealth">Refresh ↻</button></div>
+              <div class="api-address"><span class="api-address-icon api-address-label">API</span><span id="apiAddress">http://localhost:8080</span></div>
+              <p class="api-help">The frontend sends requests to this address. Change it from connection settings when needed.</p>
+              <button class="text-link" id="openSettings">Connection settings <span>→</span></button>
+            </section>
+          </div>
+        </section>
+
+        <section class="page-section page-section-spaced" id="wallet">
+          <div class="section-heading section-heading-main">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> CUSTOMER WALLET</div>
+              <h2>Account & wallet</h2>
+              <p class="section-subtitle">Create a demo customer account, add simulated funds, and use its wallet for bill payments.</p>
+            </div>
+            <button class="button button-quiet" id="refreshWallet" type="button">Refresh wallet ↻</button>
+          </div>
+
+          <div class="payment-layout">
+            <section class="panel form-panel">
+              <div class="form-panel-heading">
+                <div class="step-marker">01</div>
+                <div><h3>Customer account</h3><p>No password or external payment provider is used in this coursework demo.</p></div>
+              </div>
+              <form id="registerForm" novalidate>
+                <div class="field">
+                  <label for="accountName">Full name <span class="required">*</span></label>
+                  <input id="accountName" type="text" maxlength="200" autocomplete="name" placeholder="Enter customer name" required>
+                </div>
+                <div class="field">
+                  <label for="accountPhone">Phone number <span class="required">*</span></label>
+                  <input id="accountPhone" type="tel" maxlength="30" autocomplete="tel" placeholder="01xxxxxxxxx" required>
+                </div>
+                <button class="button button-primary" id="registerAccountButton" type="submit">Create account <span>→</span></button>
+                <div class="inline-feedback" id="accountFeedback" role="status" aria-live="polite"></div>
+              </form>
+            </section>
+
+            <section class="panel form-panel">
+              <div class="form-panel-heading">
+                <div class="step-marker">02</div>
+                <div><h3>Wallet overview</h3><p>Balances are calculated from immutable ledger entries.</p></div>
+              </div>
+              <div class="wallet-identity">
+                <span class="tiny-label">ACTIVE WALLET ID</span>
+                <strong id="walletIdDisplay">Create an account to get a wallet</strong>
+                <div class="wallet-account-meta">
+                  <span id="accountVerification">Verification: Basic</span>
+                  <button class="button button-quiet button-small" id="verifyAccountButton" type="button" disabled>Simulate verification</button>
+                </div>
+              </div>
+              <div class="wallet-balance-grid">
+                <div><span>Available balance</span><strong id="availableBalance">EGP 0.00</strong></div>
+                <div><span>Held balance</span><strong id="heldBalance">EGP 0.00</strong></div>
+              </div>
+              <form id="topUpForm" class="wallet-topup-form" novalidate>
+                <div class="field">
+                  <label for="topUpAmount">Simulated top-up amount (EGP)</label>
+                  <input id="topUpAmount" type="number" min="5" max="10000" step="0.01" placeholder="100.00" required>
+                </div>
+                <div class="field">
+                  <label for="topUpMethod">Top-up method</label>
+                  <select id="topUpMethod" required><option value="Card">Simulated card</option><option value="AgentCash">Agent cash</option></select>
+                </div>
+                <button class="button button-primary" id="topUpButton" type="submit" disabled>Add funds <span>→</span></button>
+              </form>
+              <div class="inline-feedback" id="walletFeedback" role="status" aria-live="polite"></div>
+            </section>
+          </div>
+          <section class="panel response-panel wallet-transactions-panel">
+            <div class="response-heading"><div><span class="panel-label">LEDGER</span><h3>Recent wallet transactions</h3></div></div>
+            <div id="walletTransactions" class="wallet-transactions"><p class="muted-meta">No wallet selected yet.</p></div>
+          </section>
+        </section>
+
+        <section class="page-section page-section-spaced" id="payments">
+          <div class="section-heading section-heading-main">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> PAYMENT CENTER</div>
+              <h2>New payment</h2>
+              <p class="section-subtitle">Prepare the payment details and review the quote before submission.</p>
+            </div>
+            <div class="secure-note"><span>◇</span> Idempotency protected</div>
+          </div>
+
+          <div class="payment-layout">
+            <section class="panel form-panel">
+              <div class="form-panel-heading">
+                <div class="step-marker">01</div>
+                <div><h3>Payment details</h3><p>Enter the identifiers and amount for this transaction.</p></div>
+              </div>
+              <form id="paymentForm" novalidate>
+                <div class="field">
+                  <label for="walletId">Wallet ID <span class="required">*</span></label>
+                  <input id="walletId" name="walletId" type="text" inputmode="text" autocomplete="off" placeholder="Enter wallet UUID" required>
+                  <small>The ID of the wallet funding this payment.</small>
+                </div>
+                <div class="field">
+                  <label for="billerServiceId">Biller service ID <span class="required">*</span></label>
+                  <select id="billerServiceId" name="billerServiceId" required>
+                    <option value="">Loading biller services…</option>
+                  </select>
+                  <small>Select an active biller service from the live catalog.</small>
+                </div>
+                <div class="field">
+                  <label for="agentUserId">Agent ID (optional)</label>
+                  <input id="agentUserId" name="agentUserId" type="text" inputmode="text" autocomplete="off" placeholder="Enter an agent UUID, if applicable">
+                  <small>For agent-assisted payments, the system credits 40% of the service fee to the agent wallet after completion.</small>
+                </div>
+                <div class="field">
+                  <label for="amount">Payment amount <span class="required">*</span></label>
+                  <div class="amount-wrap"><span>EGP</span><input id="amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></div>
+                  <small>Enter an amount greater than zero.</small>
+                </div>
+                <div class="form-actions">
+                  <button class="button button-primary" type="submit" id="quoteButton">Get fee quote <span>→</span></button>
+                  <button class="button button-quiet" type="button" id="clearPayment">Clear</button>
+                </div>
+                <div class="inline-feedback" id="quoteFeedback" role="status" aria-live="polite"></div>
+              </form>
+            </section>
+
+            <aside class="payment-aside">
+              <section class="panel quote-panel">
+                <div class="quote-top">
+                  <div><span class="panel-label">PAYMENT SUMMARY</span><h3>Review your quote</h3></div>
+                  <span class="quote-icon quote-currency">EGP</span>
+                </div>
+                <div class="quote-empty" id="quoteEmpty">
+                  <div class="empty-illustration"><span class="empty-currency">EGP</span><i></i></div>
+                  <strong>Your quote will appear here</strong>
+                  <p>Complete the payment details and select “Get fee quote” to calculate the payable amount.</p>
+                </div>
+                <div class="quote-result hidden" id="quoteResult">
+                  <div class="quote-result-heading"><span class="mini-status-dot"></span> Quote received</div>
+                  <div id="quoteJson" class="payment-data-summary" aria-live="polite"></div>
+                  <button class="button button-primary button-full" id="submitPayment" type="button" disabled>Submit payment <span>→</span></button>
+                </div>
+              </section>
+              <section class="security-note">
+                <span class="security-icon security-check" aria-hidden="true"><span class="security-check-mark"></span></span>
+                <div><strong>Secure by design</strong><p>Payment requests include an idempotency key to reduce duplicate submissions on retry.</p></div>
+              </section>
+            </aside>
+          </div>
+
+          <section class="panel response-panel hidden" id="paymentResponsePanel">
+            <div class="response-heading"><div><span class="panel-label">API RESPONSE</span><h3>Payment submission result</h3></div><span class="response-tag" id="paymentResponseTag">Response received</span></div>
+            <div id="paymentResponseJson" class="payment-data-summary" aria-live="polite"></div>
+          </section>
+        </section>
+
+        <section class="page-section page-section-spaced" id="reconciliation">
+          <div class="section-heading section-heading-main">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> SETTLEMENT OPERATIONS</div>
+              <h2>Reconciliation</h2>
+              <p class="section-subtitle">Upload a NetCo settlement file to start the reconciliation workflow.</p>
+            </div>
+            <div class="secure-note"><span>⇄</span> NetCo integration</div>
+          </div>
+
+          <div class="recon-layout">
+            <section class="panel recon-panel">
+              <div class="recon-title-row"><div class="recon-icon">⇄</div><div><h3>NetCo settlement file</h3><p>Choose the settlement CSV provided by NetCo.</p></div></div>
+              <form id="reconciliationForm">
+                <label class="upload-zone" for="settlementFile" id="uploadZone">
+                  <span class="upload-icon">↑</span>
+                  <strong>Drop your file here or <u>browse</u></strong>
+                  <span>CSV files only</span>
+                  <input id="settlementFile" type="file" accept=".csv,text/csv" hidden>
+                </label>
+                <div class="selected-file hidden" id="selectedFile"></div>
+                <div class="recon-actions">
+                  <span class="file-note">Your file is sent directly to the configured API.</span>
+                  <button class="button button-primary" type="submit" id="reconcileButton" disabled>Start reconciliation <span>→</span></button>
+                </div>
+                <div class="inline-feedback" id="reconciliationFeedback" role="status" aria-live="polite"></div>
+              </form>
+            </section>
+            <aside class="panel recon-info">
+              <span class="panel-label">HOW IT WORKS</span>
+              <div class="recon-step"><span>1</span><div><strong>Select a settlement file</strong><p>Choose the CSV file you received from NetCo.</p></div></div>
+              <div class="recon-step"><span>2</span><div><strong>Send for reconciliation</strong><p>PayLink forwards the file to the reconciliation endpoint.</p></div></div>
+              <div class="recon-step"><span>3</span><div><strong>Review the API result</strong><p>The response from your backend appears below the upload form.</p></div></div>
+            </aside>
+          </div>
+          <section class="panel response-panel hidden" id="reconciliationResponsePanel">
+            <div class="response-heading"><div><span class="panel-label">API RESPONSE</span><h3>Reconciliation result</h3></div><span class="response-tag" id="reconciliationResponseTag">Response received</span></div>
+            <div id="reconciliationResponseJson" class="reconciliation-result" aria-live="polite"></div>
+          </section>
+        </section>
+
+        <footer class="page-footer"><span class="footer-brand">pay<span>link</span></span><span>Digital payments, made clearer.</span><span>Frontend workspace · v2.0</span></footer>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="settings-modal">
+      <div class="modal-heading"><div><span class="panel-label">CONFIGURATION</span><h2 id="settingsTitle">Connection settings</h2></div><button class="icon-button" id="closeSettings" aria-label="Close settings">×</button></div>
+      <p class="modal-copy">Set the base address of your running PayLink API. The value is saved in this browser only.</p>
+      <label class="field-label" for="apiBaseInput">API base URL</label>
+      <input class="settings-input" id="apiBaseInput" type="url" placeholder="http://localhost:8080">
+      <div class="modal-actions"><button class="button button-quiet" id="cancelSettings" type="button">Cancel</button><button class="button button-primary" id="saveSettings" type="button">Save connection</button></div>
+      <div class="inline-feedback" id="settingsFeedback" role="status"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+  <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="settings-modal profile-modal">
+      <div class="modal-heading">
+        <div>
+          <span class="panel-label">PERSONAL SETTINGS</span>
+          <h2 id="profileTitle">Your profile</h2>
+        </div>
+        <button class="icon-button" id="closeProfile" type="button" aria-label="Close profile">×</button>
+      </div>
+
+      <p class="modal-copy">Personalize your PayLink workspace with your name and profile photo.</p>
+
+      <div class="profile-editor">
+        <div class="profile-preview" id="profilePreview">
+          <span id="profilePreviewInitial">P</span>
+        </div>
+        <div class="profile-photo-actions">
+          <label class="button button-quiet" for="profilePhoto">Upload photo</label>
+          <input id="profilePhoto" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <button class="text-button" id="removeProfilePhoto" type="button">Remove photo</button>
+          <span class="profile-photo-hint">JPG, PNG or WebP · Maximum 10 MB</span>
+        </div>
+      </div>
+
+      <div class="field profile-name-field">
+        <label for="profileName">Display name</label>
+        <input id="profileName" class="settings-input" type="text" maxlength="50" placeholder="Enter your name" autocomplete="name">
+      </div>
+
+      <div class="profile-local-note">
+        <span>◇</span>
+        <p>Your display name and photo are saved locally in this browser. Customer wallet accounts are managed separately in My Wallet.</p>
+      </div>
+
+      <div class="modal-actions">
+        <button class="button button-quiet" id="cancelProfile" type="button">Cancel</button>
+        <button class="button button-primary" id="saveProfile" type="button">Save profile</button>
+      </div>
+
+      <div class="inline-feedback" id="profileFeedback" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <script src="profile.js"></script>
+</body>
+</html>

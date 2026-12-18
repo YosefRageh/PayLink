@@ -1,4 +1,4 @@
-﻿
+
 namespace PayLink.Domain.Entities;
 
 public sealed class User
@@ -14,6 +14,8 @@ public sealed class User
     public string VerificationLevel { get; private set; }
 
     public bool Blocked { get; private set; }
+
+    public DateTime? BlockedUntilUtc { get; private set; }
 
     private User()
     {
@@ -50,10 +52,30 @@ public sealed class User
     public void BlockAccount()
     {
         Blocked = true;
+        BlockedUntilUtc = null;
+    }
+
+    public void TemporarilyBlock(TimeSpan duration)
+    {
+        if (duration <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(duration), "Block duration must be positive.");
+
+        Blocked = true;
+        BlockedUntilUtc = DateTime.UtcNow.Add(duration);
+    }
+
+    public bool UnblockIfExpired(DateTime utcNow)
+    {
+        if (!Blocked || !BlockedUntilUtc.HasValue || BlockedUntilUtc.Value > utcNow)
+            return false;
+
+        UnblockAccount();
+        return true;
     }
 
     public void UnblockAccount()
     {
         Blocked = false;
+        BlockedUntilUtc = null;
     }
 }

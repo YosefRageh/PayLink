@@ -1,4 +1,3 @@
-﻿
 namespace PayLink.Domain.Enums;
 
 public enum LedgerEntryType
@@ -6,5 +5,6 @@ public enum LedgerEntryType
     Credit,
     Hold,
     Capture,
-    Release
+    Release,
+    Refund
 }

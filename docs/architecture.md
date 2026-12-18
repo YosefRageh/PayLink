@@ -227,9 +227,9 @@ This allows new billers to be added with minimal changes to the core payment fun
 
 The application is deployed using Docker Compose.
 
-The current deployment contains two main services:
+The Docker Compose deployment contains two services:
 
-- **paylink-api:** Builds and runs the ASP.NET Core Web API application.
+- **paylink-api:** Builds the ASP.NET Core Web API and serves the static frontend from the same origin.
 - **sqlserver:** Runs Microsoft SQL Server 2022 and stores persistent database data using a Docker volume.
 
 The API service depends on the SQL Server service health check before starting.
@@ -270,7 +270,33 @@ The following diagrams document the system design:
 5. Refund Sequence Diagram.
 6. Database ER Diagram.
 
-## 12. Consistency Review
+## 12. Implemented Physical Database Model
+
+The current EF Core model has eleven physical tables:
+
+1. `Users`
+2. `Wallets`
+3. `Payments`
+4. `LedgerEntries`
+5. `PaymentRetrySchedules`
+6. `OutboxMessages`
+7. `BillerServices`
+8. `AuditLogs`
+9. `PaymentStatusHistories`
+10. `RefundRequests`
+11. `PlatformSettings`
+
+The ER diagram at `docs/design/database-er.puml` reflects this physical model.
+Wallet balances are calculated from ledger rows; no mutable balance columns are
+stored. `Wallets.BalanceVersion` is a concurrency token incremented with each
+ledger mutation, so a stale concurrent write is rejected by EF Core. Each ledger
+wallet/payment/type combination is unique. Missing initial biller services and
+default platform settings are inserted after migrations. Refund approval appends
+a `Refund` ledger row rather than editing a previous financial entry. Fee, limit,
+promotion, and commission settings are persisted in `PlatformSettings` and can be
+updated through admin endpoints without rebuilding the application.
+
+## 13. Consistency Review
 
 The design must be reviewed to ensure:
 

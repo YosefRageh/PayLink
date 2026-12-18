@@ -49,8 +49,18 @@ public sealed class PaymentFeeCalculator
     public decimal Calculate(
         Guid billerServiceId,
         decimal amount,
+        DateTimeOffset? atUtc = null) =>
+        CalculateForService(billerServiceId, billerServiceId, amount, atUtc);
+
+    public decimal CalculateForService(
+        Guid billerServiceId,
+        Guid feeRuleServiceId,
+        decimal amount,
         DateTimeOffset? atUtc = null)
     {
+        if (billerServiceId == Guid.Empty || feeRuleServiceId == Guid.Empty)
+            throw new ArgumentException("Biller service IDs are required.");
+
         if (amount < Payment.MinimumAmount ||
             amount > Payment.MaximumAmount)
         {
@@ -62,7 +72,8 @@ public sealed class PaymentFeeCalculator
         var now = (atUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
 
         if (_configuration.Promotions.Any(promotion =>
-                promotion.BillerServiceId == billerServiceId &&
+                (promotion.BillerServiceId == billerServiceId ||
+                 promotion.BillerServiceId == feeRuleServiceId) &&
                 promotion.StartsAtUtc <= promotion.EndsAtUtc &&
                 now >= promotion.StartsAtUtc &&
                 now <= promotion.EndsAtUtc))
@@ -70,7 +81,7 @@ public sealed class PaymentFeeCalculator
             return 0m;
         }
 
-        return billerServiceId switch
+        return feeRuleServiceId switch
         {
             var id when id == BillerServiceIds.ElectroCo ||
                         id == BillerServiceIds.AquaCo =>
