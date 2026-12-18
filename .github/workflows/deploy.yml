@@ -68,6 +68,20 @@ jobs:
             ghcr.io/yosefrageh/paylink-api:${{ github.sha }}
             ghcr.io/yosefrageh/paylink-api:latest
 
+      - name: Export tested API image for deployment
+        run: |
+          docker pull ghcr.io/yosefrageh/paylink-api:${{ github.sha }}
+          docker save ghcr.io/yosefrageh/paylink-api:${{ github.sha }} | gzip -1 > "${{ runner.temp }}/paylink-api.tar.gz"
+
+      - name: Upload tested API image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: paylink-api-image
+          path: ${{ runner.temp }}/paylink-api.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
       - name: Upload deployment Compose file
         uses: actions/upload-artifact@v4
         with:
@@ -84,7 +98,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      packages: read
     steps:
       - name: Download deployment Compose file
         uses: actions/download-artifact@v4
@@ -92,17 +105,20 @@ jobs:
           name: paylink-deploy-compose
           path: ${{ runner.temp }}\paylink-deploy
 
-      - name: Pull and deploy the tested image
+      - name: Download tested API image
+        uses: actions/download-artifact@v4
+        with:
+          name: paylink-api-image
+          path: ${{ runner.temp }}\paylink-deploy-image
+
+      - name: Deploy the tested image
         shell: powershell
         env:
           PAYLINK_DB_PASSWORD: ${{ secrets.PAYLINK_DB_PASSWORD }}
           IMAGE_TAG: ${{ github.sha }}
-          GHCR_TOKEN: ${{ github.token }}
-          GHCR_USERNAME: ${{ github.actor }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ([string]::IsNullOrWhiteSpace($env:PAYLINK_DB_PASSWORD)) { throw 'Repository secret PAYLINK_DB_PASSWORD is missing.' }
-          if ([string]::IsNullOrWhiteSpace($env:GHCR_TOKEN)) { throw 'GitHub Actions token is unavailable.' }
 
           $deployDir = Join-Path $env:RUNNER_TEMP 'paylink-deploy'
           $composeFile = Join-Path $deployDir 'docker-compose.deploy.yml'
@@ -125,21 +141,24 @@ jobs:
           docker network inspect assin_sda_default
           if ($LASTEXITCODE -ne 0) { throw 'The existing assin_sda_default Docker network was not found.' }
 
-          $env:GHCR_TOKEN | docker login ghcr.io --username $env:GHCR_USERNAME --password-stdin
-          if ($LASTEXITCODE -ne 0) { throw 'Could not authenticate to GitHub Container Registry.' }
+          $imageArchive = Join-Path (Join-Path $env:RUNNER_TEMP 'paylink-deploy-image') 'paylink-api.tar.gz'
+          if (-not (Test-Path $imageArchive)) { throw 'The tested PayLink API image artifact was not downloaded.' }
 
-          try {
-            docker compose --project-name paylink-deploy -f $composeFile pull paylink-api
-            if ($LASTEXITCODE -ne 0) { throw 'Could not pull the tested PayLink API image.' }
+          docker load --input $imageArchive
+          if ($LASTEXITCODE -ne 0) { throw 'Could not load the tested PayLink API image artifact.' }
 
-            # Replace only the API container. SQL Server and its persistent volume are not managed by this Compose file.
+          $imageName = "ghcr.io/yosefrageh/paylink-api:$($env:IMAGE_TAG)"
+          docker image inspect $imageName | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'The expected tested PayLink API image is not available locally.' }
+
+          # Replace only the API container. SQL Server and its persistent volume are not managed by this Compose file.
             $existingApi = docker inspect paylink-api 2>$null
             if ($LASTEXITCODE -eq 0) {
               docker rm -f paylink-api
               if ($LASTEXITCODE -ne 0) { throw 'Could not replace the existing PayLink API container.' }
             }
 
-            docker compose --project-name paylink-deploy -f $composeFile up -d
+            docker compose --project-name paylink-deploy -f $composeFile up -d --pull never
             if ($LASTEXITCODE -ne 0) { throw 'Docker Compose could not start the PayLink API container.' }
 
             docker compose --project-name paylink-deploy -f $composeFile ps
@@ -159,7 +178,4 @@ jobs:
             $openApi = Invoke-WebRequest -Uri 'http://localhost:8080/openapi/v1.json' -UseBasicParsing -TimeoutSec 10
             if ($openApi.StatusCode -ne 200) { throw 'OpenAPI endpoint verification failed.' }
             Write-Host 'PayLink deployment is healthy. Health and OpenAPI checks passed.' -ForegroundColor Green
-          }
-          finally {
-            docker logout ghcr.io | Out-Null
           }
