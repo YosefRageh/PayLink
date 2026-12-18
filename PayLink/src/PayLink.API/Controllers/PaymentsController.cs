@@ -135,8 +135,11 @@ public sealed class PaymentsController : ControllerBase
                 _db.AuditLogs.Add(new AuditLog("RiskControl", "VelocityBlock", "User", walletOwner.Id.ToString(),
                     "More than five payment attempts were detected within sixty seconds."));
                 await _db.SaveChangesAsync(cancellationToken);
-                return Conflict(new { error = "Payment velocity limit exceeded. Account blocked for ten minutes.",
-                    blockedUntilUtc = walletOwner.BlockedUntilUtc });
+                return Conflict(new
+                {
+                    error = "Payment velocity limit exceeded. Account blocked for ten minutes.",
+                    blockedUntilUtc = walletOwner.BlockedUntilUtc
+                });
             }
 
             var startOfDayUtc = nowUtc.Date;

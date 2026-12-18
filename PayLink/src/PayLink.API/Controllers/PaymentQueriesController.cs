@@ -23,8 +23,17 @@ public sealed class PaymentQueriesController : ControllerBase
     {
         var payment = await _db.Payments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == paymentId, cancellationToken);
         if (payment is null) return NotFound();
-        return Ok(new { payment.Id, payment.Reference, payment.WalletId, payment.BillerServiceId, payment.Amount, payment.Fee,
-            total = payment.Amount + payment.Fee, status = payment.Status.ToString() });
+        return Ok(new
+        {
+            payment.Id,
+            payment.Reference,
+            payment.WalletId,
+            payment.BillerServiceId,
+            payment.Amount,
+            payment.Fee,
+            total = payment.Amount + payment.Fee,
+            status = payment.Status.ToString()
+        });
     }
 
     [HttpGet("by-reference/{reference}")]
@@ -35,8 +44,18 @@ public sealed class PaymentQueriesController : ControllerBase
         if (payment is null) return NotFound();
         var history = await _db.PaymentStatusHistories.AsNoTracking().Where(x => x.PaymentId == payment.Id)
             .OrderBy(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
-        return Ok(new { payment.Id, payment.Reference, payment.WalletId, payment.BillerServiceId, payment.Amount, payment.Fee,
-            total = payment.Amount + payment.Fee, status = payment.Status.ToString(), history });
+        return Ok(new
+        {
+            payment.Id,
+            payment.Reference,
+            payment.WalletId,
+            payment.BillerServiceId,
+            payment.Amount,
+            payment.Fee,
+            total = payment.Amount + payment.Fee,
+            status = payment.Status.ToString(),
+            history
+        });
     }
 
     [HttpGet("wallet/{walletId:guid}")]

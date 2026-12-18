@@ -92,8 +92,15 @@ public sealed class RefundsController : ControllerBase
             _db.AuditLogs.Add(new AuditLog("Admin", approve ? "RefundApproved" : "RefundRejected", "Payment", payment.Id.ToString(), review.Note ?? ""));
             await _db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return Ok(new { refund.Id, refund.PaymentId, refund.Status, paymentStatus = payment.Status.ToString(),
-                availableBalance = wallet.AvailableBalance, heldBalance = wallet.HeldBalance });
+            return Ok(new
+            {
+                refund.Id,
+                refund.PaymentId,
+                refund.Status,
+                paymentStatus = payment.Status.ToString(),
+                availableBalance = wallet.AvailableBalance,
+                heldBalance = wallet.HeldBalance
+            });
         }
         catch (DbUpdateConcurrencyException)
         {

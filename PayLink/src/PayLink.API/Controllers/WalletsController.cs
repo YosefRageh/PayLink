@@ -63,7 +63,8 @@ public sealed class WalletsController : ControllerBase
                 existing.Amount != request.Amount)
                 return Conflict(new { error = "The idempotency key was already used with different transaction data." });
 
-            return Ok(new {
+            return Ok(new
+            {
                 paymentId = existing.Id,
                 reference = existing.Reference,
                 status = existing.Status.ToString(),
@@ -92,7 +93,8 @@ public sealed class WalletsController : ControllerBase
             await _db.SaveChangesAsync(cancellationToken);
 
         if (owner.Blocked)
-            return Conflict(new {
+            return Conflict(new
+            {
                 error = "This account is blocked.",
                 blockedUntilUtc = owner.BlockedUntilUtc
             });
@@ -131,7 +133,8 @@ public sealed class WalletsController : ControllerBase
         if (updatedRows != 1)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return Conflict(new {
+            return Conflict(new
+            {
                 error = "The wallet changed during top-up. Refresh and retry."
             });
         }
@@ -162,7 +165,8 @@ public sealed class WalletsController : ControllerBase
             throw;
         }
 
-        return Ok(new {
+        return Ok(new
+        {
             paymentId = payment.Id,
             reference = payment.Reference,
             status = payment.Status.ToString(),

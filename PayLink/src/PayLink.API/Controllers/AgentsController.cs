@@ -31,7 +31,10 @@ public sealed class AgentsController : ControllerBase
                             orderby user.Name
                             select new
                             {
-                                user.Id, user.Name, user.Phone, user.Blocked,
+                                user.Id,
+                                user.Name,
+                                user.Phone,
+                                user.Blocked,
                                 walletId = wallet.Id
                             }).ToListAsync(cancellationToken);
         return Ok(agents);
@@ -70,7 +73,11 @@ public sealed class AgentsController : ControllerBase
 
         return Created($"/api/admin/agents/{agent.Id}", new
         {
-            agentId = agent.Id, agent.Name, agent.Phone, role = agent.Role, walletId = wallet.Id
+            agentId = agent.Id,
+            agent.Name,
+            agent.Phone,
+            role = agent.Role,
+            walletId = wallet.Id
         });
     }
 }
