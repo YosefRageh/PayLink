@@ -7,3 +7,12 @@
 .vscode/
 *.user
 *.suo
+.env
+.env.*
+!.env.example
+*.bak
+*.mdf
+*.ldf
+**/TestResults/
+**/_backup_*/
+.deploy-state.json
