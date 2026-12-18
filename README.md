@@ -35,30 +35,22 @@ The solution follows a Layered Monolithic Architecture:
 
 ## Running with Docker Compose
 
-Create a `.env` file in the repository root:
+1. Copy `.env.example` to `.env` and set a strong local `PAYLINK_DB_PASSWORD` value. Never commit `.env`.
+2. From the repository root, run:
 
-```env
-PAYLINK_DB_PASSWORD=YourStrongPassword
-```
-
-Do not commit the `.env` file or expose its secrets.
-
-Run:
-
-```bash
+```powershell
+Copy-Item .env.example .env
+notepad .env
 docker compose up --build -d
+docker compose ps
 ```
 
-The API will be available at:
+The Compose file starts both the ASP.NET Core API and SQL Server 2022. The API is available at:
 
-- API: http://localhost:8080
+- Health: http://localhost:8080/health
 - OpenAPI JSON: http://localhost:8080/openapi/v1.json
 
-Stop the containers:
-
-```bash
-docker compose stop
-```
+The database persists in the named `paylink-sqlserver-data` volume. Use `docker compose stop` to stop the services without deleting their data. Never use `docker compose down -v` for routine shutdown.
 
 ## Running Locally
 
@@ -99,6 +91,9 @@ Project documentation and design diagrams are available in the `docs/` directory
 - `docs/architecture.md`
 - `docs/requirements.md`
 - `docs/prompt-log.md`
+- `docs/deployment.md`
+- `docs/laptop-demo-setup.md`
+- `docs/github-operations.md`
 
 ## Latest Local Verification
 
