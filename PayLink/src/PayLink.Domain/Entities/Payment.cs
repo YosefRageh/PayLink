@@ -1,6 +1,6 @@
 ﻿
 using System;
-using PayLink.Domain.Enums;
+using PaymentLifecycleStatus = PayLink.Domain.Enums.PaymentStatus;
 
 namespace PayLink.Domain.Entities;
 
@@ -25,8 +25,8 @@ public class Payment
 
     public decimal Total => Amount + Fee;
 
-    public PaymentStatus Status { get; private set; } =
-        PaymentStatus.Initiated;
+    public PaymentLifecycleStatus Status { get; private set; } =
+        PaymentLifecycleStatus.Initiated;
 
     private Payment()
     {
@@ -81,7 +81,7 @@ public class Payment
         Fee = fee;
     }
 
-    public void TransitionTo(PaymentStatus newStatus)
+    public void TransitionTo(PaymentLifecycleStatus newStatus)
     {
         if (Status == newStatus)
             return;
@@ -95,28 +95,28 @@ public class Payment
         Status = newStatus;
     }
 
-    private bool CanTransitionTo(PaymentStatus newStatus)
+    private bool CanTransitionTo(PaymentLifecycleStatus newStatus)
     {
         return Status switch
         {
-            PaymentStatus.Initiated =>
-                newStatus == PaymentStatus.FundsHeld ||
-                newStatus == PaymentStatus.Rejected,
+            PaymentLifecycleStatus.Initiated =>
+                newStatus == PaymentLifecycleStatus.FundsHeld ||
+                newStatus == PaymentLifecycleStatus.Rejected,
 
-            PaymentStatus.FundsHeld =>
-                newStatus == PaymentStatus.SentToBiller,
+            PaymentLifecycleStatus.FundsHeld =>
+                newStatus == PaymentLifecycleStatus.SentToBiller,
 
-            PaymentStatus.SentToBiller =>
-                newStatus == PaymentStatus.Completed ||
-                newStatus == PaymentStatus.Failed ||
-                newStatus == PaymentStatus.Unknown,
+            PaymentLifecycleStatus.SentToBiller =>
+                newStatus == PaymentLifecycleStatus.Completed ||
+                newStatus == PaymentLifecycleStatus.Failed ||
+                newStatus == PaymentLifecycleStatus.Unknown,
 
-            PaymentStatus.Unknown =>
-                newStatus == PaymentStatus.Completed ||
-                newStatus == PaymentStatus.Failed,
+            PaymentLifecycleStatus.Unknown =>
+                newStatus == PaymentLifecycleStatus.Completed ||
+                newStatus == PaymentLifecycleStatus.Failed,
 
-            PaymentStatus.Failed =>
-                newStatus == PaymentStatus.Refunded,
+            PaymentLifecycleStatus.Failed =>
+                newStatus == PaymentLifecycleStatus.Refunded,
 
             _ => false
         };

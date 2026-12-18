@@ -1,0 +1,12 @@
+{
+  "Fees": {
+    "ELECTROCO": { "Type": "fixed", "Amount": 2.50 },
+    "AQUACO":    { "Type": "fixed", "Amount": 2.50 },
+    "TOPUPNET":  { "Type": "percentage", "Percent": 1.5, "Min": 1.00 },
+    "NETCO":     { "Type": "tiered", "Tiers": [ { "UpTo": 200.00, "Fee": 2.00 }, { "UpTo": null, "Fee": 4.00 } ] }
+  },
+  "Promotion": { "Biller": "ELECTROCO", "Start": "2026-12-01", "End": "2026-12-31" },
+  "AgentCommissionPercent": 40,
+  "Limits": { "MinPayment": 5.00, "MaxPayment": 10000.00, "DailyBasic": 5000.00, "DailyVerified": 30000.00 },
+  "Velocity": { "MaxPayments": 5, "WindowSeconds": 60, "BlockSeconds": 600 }
+}
