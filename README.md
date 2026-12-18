@@ -38,11 +38,11 @@ The solution follows a Layered Monolithic Architecture:
 1. Copy `.env.example` to `.env` and set a strong local `PAYLINK_DB_PASSWORD` value. Never commit `.env`.
 2. From the repository root, run:
 
+First, copy the sample environment file and replace its placeholder password with a strong local SQL Server password. Keep `.env` on your machine only. Then run these two PowerShell commands from the repository root:
+
 ```powershell
 Copy-Item .env.example .env
-notepad .env
 docker compose up --build -d
-docker compose ps
 ```
 
 The Compose file starts both the ASP.NET Core API and SQL Server 2022. The API is available at:
