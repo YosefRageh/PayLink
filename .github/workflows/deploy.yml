@@ -93,7 +93,7 @@ jobs:
           path: ${{ runner.temp }}\paylink-deploy
 
       - name: Pull and deploy the tested image
-        shell: pwsh
+        shell: powershell
         env:
           PAYLINK_DB_PASSWORD: ${{ secrets.PAYLINK_DB_PASSWORD }}
           IMAGE_TAG: ${{ github.sha }}
