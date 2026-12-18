@@ -1,4 +1,4 @@
-﻿
+
 using PayLink.Domain.Enums;
 
 namespace PayLink.Domain.Entities;
@@ -11,6 +11,9 @@ public sealed class Wallet
 
     public Guid UserId { get; private set; }
 
+    // Incremented whenever the ledger changes; EF uses it for optimistic concurrency.
+    public long BalanceVersion { get; private set; }
+
     public IReadOnlyCollection<LedgerEntry> Entries => _entries.AsReadOnly();
 
     public decimal AvailableBalance =>
@@ -19,6 +22,7 @@ public sealed class Wallet
             LedgerEntryType.Credit => entry.Amount,
             LedgerEntryType.Hold => -entry.Amount,
             LedgerEntryType.Release => entry.Amount,
+            LedgerEntryType.Refund => entry.Amount,
             _ => 0m
         });
 
@@ -94,6 +98,29 @@ public sealed class Wallet
         AddEntry(amount, paymentId, LedgerEntryType.Release);
     }
 
+    public void RefundFunds(decimal amount, Guid paymentId)
+    {
+        ValidateAmount(amount);
+        ValidatePaymentId(paymentId);
+
+        if (HasEntry(paymentId, LedgerEntryType.Refund))
+            throw new InvalidOperationException("This payment has already been refunded.");
+
+        var capturedAmount = _entries
+            .Where(entry => entry.PaymentId == paymentId)
+            .Sum(entry => entry.Type switch
+            {
+                LedgerEntryType.Capture => entry.Amount,
+                LedgerEntryType.Refund => -entry.Amount,
+                _ => 0m
+            });
+
+        if (capturedAmount != amount)
+            throw new InvalidOperationException("The payment does not have a matching captured amount to refund.");
+
+        AddEntry(amount, paymentId, LedgerEntryType.Refund);
+    }
+
     private void ValidatePendingHold(decimal amount, Guid paymentId)
     {
         var heldAmount = _entries
@@ -130,6 +157,7 @@ public sealed class Wallet
             type);
 
         _entries.Add(entry);
+        BalanceVersion++;
     }
 
     private static void ValidateAmount(decimal amount)

@@ -1,40 +1,36 @@
 param(
-    [string]$CoverageDirectory = "PayLink/TestResults",
+    [Parameter(Mandatory = $true)]
+    [string]$CoverageDirectory,
     [double]$Threshold = 70
 )
 
-$ErrorActionPreference = "Stop"
-$files = Get-ChildItem $CoverageDirectory -Recurse -Filter "coverage.cobertura.xml" -ErrorAction SilentlyContinue
+$ErrorActionPreference = 'Stop'
 
-if (!$files) {
-    Write-Error "No Cobertura coverage report was found."
-    exit 1
+if (-not (Test-Path -LiteralPath $CoverageDirectory)) {
+    throw "Coverage directory does not exist: $CoverageDirectory"
 }
 
-$reports = @()
-foreach ($file in $files) {
-    [xml]$xml = Get-Content $file.FullName
-    if ($xml.coverage) {
-        $reports += [PSCustomObject]@{
-            Path = $file.FullName
-            Rate = [double]$xml.coverage.GetAttribute("line-rate")
-        }
-    }
+$report = Get-ChildItem -LiteralPath $CoverageDirectory -Recurse -File -Filter 'coverage.cobertura.xml' |
+    Sort-Object LastWriteTimeUtc -Descending |
+    Select-Object -First 1
+
+if (-not $report) {
+    throw "No coverage.cobertura.xml file was found under $CoverageDirectory"
 }
 
-if (!$reports) {
-    Write-Error "Coverage report does not contain a Cobertura coverage element."
-    exit 1
+[xml]$coverage = Get-Content -LiteralPath $report.FullName -Raw
+$domainPackage = $coverage.SelectSingleNode("/coverage/packages/package[@name='PayLink.Domain']")
+if (-not $domainPackage) {
+    throw "Coverage report does not contain the PayLink.Domain package: $($report.FullName)"
 }
 
-$report = $reports | Sort-Object Rate -Descending | Select-Object -First 1
-$percent = [math]::Round($report.Rate * 100, 2)
+$lineRate = [double]::Parse($domainPackage.GetAttribute('line-rate'), [Globalization.CultureInfo]::InvariantCulture)
+$percent = [math]::Round($lineRate * 100, 2)
 Write-Host "Domain line coverage: $percent% (required: $Threshold%)"
-Write-Host "Report: $($report.Path)"
+Write-Host "Coverage report: $($report.FullName)"
 
 if ($percent -lt $Threshold) {
-    Write-Error "Domain coverage is below the required threshold."
-    exit 1
+    throw "PayLink.Domain line coverage ($percent%) is below the required threshold ($Threshold%)."
 }
 
-Write-Host "Domain coverage requirement passed."
+Write-Host 'Domain coverage threshold passed.'

@@ -11,6 +11,9 @@ RUN dotnet restore "PayLink/src/PayLink.API/PayLink.API.csproj"
 
 COPY . .
 
+# Include PayLink frontend in the API static web root.
+COPY ["frontend/index.html", "frontend/styles.css", "frontend/app.js", "frontend/profile.js", "frontend/README-AR.md", "PayLink/src/PayLink.API/wwwroot/"]
+
 WORKDIR /src/PayLink/src/PayLink.API
 RUN dotnet publish "PayLink.API.csproj" -c Release -o /app/publish /p:UseAppHost=false
 

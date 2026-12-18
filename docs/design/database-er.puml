@@ -1,235 +1,150 @@
-' 🗄️ PayLink - Database ER Diagram
--------------------------------------------------
 @startuml
-' PayLink - Database ER Diagram
-' Checklist (Salma):
-' [x] 1. Entities identified (15 tables)
-' [x] 2. Attributes defined
-' [x] 3. PK / FK defined
-' [x] 4. Relationships and cardinalities defined
-' [x] 5. Wallet and ledger structure (no balance column)
-' [x] 6. Payment lifecycle (state + payment_history) and idempotency (idempotency_keys)
-' [x] 7. Billers, services and transactions
-' [x] 8. Constraints listed in the notes
-' [x] 9. Consistent with the domain class diagram (see mapping note)
-
-title PayLink - ER Diagram
+' Physical EF Core model in the PayLink source bundle (11 tables)
+title PayLink - Implemented Database ER Diagram
 hide circle
 skinparam linetype ortho
 
-' ---------- Accounts and Wallet ----------
-entity users {
-  * id : uuid <<PK>>
+entity Users {
+  * Id : uniqueidentifier <<PK>>
   --
-  * name : varchar
-  * phone : varchar <<UNIQUE>>
-  * role : varchar
-  * verification_level : varchar
-  * blocked : boolean
+  * Name : nvarchar(200)
+  * Phone : nvarchar(30) <<UNIQUE>>
+  * Role : nvarchar(50)
+  * VerificationLevel : nvarchar(30)
+  * Blocked : bit
+  BlockedUntilUtc : datetime2
 }
 
-entity wallets {
-  * id : uuid <<PK>>
+entity Wallets {
+  * Id : uniqueidentifier <<PK>>
   --
-  * user_id : uuid <<FK>>
-  * owner_type : varchar
+  * UserId : uniqueidentifier <<FK>>
+  * BalanceVersion : bigint <<CONCURRENCY TOKEN>>
 }
 
-entity ledger_entries {
-  * id : uuid <<PK>>
+entity Payments {
+  * Id : uniqueidentifier <<PK>>
   --
-  * wallet_id : uuid <<FK>>
-  payment_id : uuid <<FK>>
-  * type : varchar
-  * bucket : varchar
-  * amount : numeric(12,2)
-  * created_at : timestamp
+  * Reference : nvarchar(200)
+  * IdempotencyKey : nvarchar(200)
+  * WalletId : uniqueidentifier <<FK>>
+  * BillerServiceId : uniqueidentifier
+  AgentUserId : uniqueidentifier <<FK, NULL>>
+  * Amount : decimal(18,2)
+  * Fee : decimal(18,2)
+  * Status : int
 }
 
-entity holds {
-  * id : uuid <<PK>>
+entity LedgerEntries {
+  * Id : uniqueidentifier <<PK>>
   --
-  * wallet_id : uuid <<FK>>
-  * payment_id : uuid <<FK, UNIQUE>>
-  * amount : numeric(12,2)
-  * status : varchar
+  * WalletId : uniqueidentifier <<FK>>
+  * PaymentId : uniqueidentifier <<FK>>
+  * Amount : decimal(18,2)
+  * Type : nvarchar(20)
+  * CreatedAtUtc : datetime2
 }
 
-' ---------- Biller Catalog ----------
-entity billers {
-  * id : uuid <<PK>>
+entity PaymentRetrySchedules {
+  * Id : uniqueidentifier <<PK>>
   --
-  * name : varchar <<UNIQUE>>
-  * protocol : varchar
-  * active : boolean
+  * PaymentId : uniqueidentifier <<FK, UNIQUE>>
+  * NextRetryAtUtc : datetimeoffset
+  * RetryCount : int
+  * IsActive : bit
 }
 
-entity biller_services {
-  * id : uuid <<PK>>
+entity OutboxMessages {
+  * Id : uniqueidentifier <<PK>>
   --
-  * biller_id : uuid <<FK>>
-  * name : varchar
-  * min_amount : numeric(12,2)
-  * max_amount : numeric(12,2)
-  * active : boolean
+  * EventType : nvarchar(150)
+  * Payload : nvarchar(max)
+  * AttemptCount : int
+  * NextAttemptAtUtc : datetimeoffset
+  ProcessedAtUtc : datetimeoffset
+  DeadLetteredAtUtc : datetimeoffset
+  LastError : nvarchar(500)
 }
 
-entity service_fields {
-  * id : uuid <<PK>>
+entity BillerServices {
+  * Id : uniqueidentifier <<PK>>
   --
-  * service_id : uuid <<FK>>
-  * field_name : varchar
-  * required : boolean
+  * ProviderName : nvarchar(100)
+  * ServiceName : nvarchar(150)
+  * Category : nvarchar(60)
+  * Protocol : nvarchar(40)
+  * IsActive : bit
+  * CreatedAtUtc : datetime2
+  * UpdatedAtUtc : datetime2
 }
 
-entity fee_rules {
-  * id : uuid <<PK>>
+entity PaymentStatusHistories {
+  * Id : uniqueidentifier <<PK>>
   --
-  * service_id : uuid <<FK>>
-  * type : varchar
-  * value : numeric(12,2)
-  promo_start : date
-  promo_end : date
+  * PaymentId : uniqueidentifier <<FK>>
+  FromStatus : nvarchar(30)
+  * ToStatus : nvarchar(30)
+  * Note : nvarchar(500)
+  * CreatedAtUtc : datetime2
 }
 
-' ---------- Payments ----------
-entity payments {
-  * id : uuid <<PK>>
+entity RefundRequests {
+  * Id : uniqueidentifier <<PK>>
   --
-  * reference : varchar <<UNIQUE>>
-  * wallet_id : uuid <<FK>>
-  * service_id : uuid <<FK>>
-  agent_id : uuid <<FK users>>
-  * amount : numeric(12,2)
-  * fee : numeric(12,2)
-  * total : numeric(12,2)
-  * state : varchar
-  biller_reference : varchar
-  * created_at : timestamp
+  * PaymentId : uniqueidentifier <<FK, UNIQUE>>
+  * UserId : uniqueidentifier <<FK>>
+  * Reason : nvarchar(1000)
+  * Status : nvarchar(20)
+  * CreatedAtUtc : datetime2
+  ReviewedAtUtc : datetime2
+  ReviewedBy : nvarchar(100)
+  ReviewNote : nvarchar(1000)
 }
 
-entity payment_history {
-  * id : uuid <<PK>>
+entity AuditLogs {
+  * Id : uniqueidentifier <<PK>>
   --
-  * payment_id : uuid <<FK>>
-  from_state : varchar
-  * to_state : varchar
-  * at : timestamp
+  * Actor : nvarchar(100)
+  * Action : nvarchar(100)
+  * SubjectType : nvarchar(80)
+  * SubjectId : nvarchar(100)
+  * Details : nvarchar(2000)
+  * CreatedAtUtc : datetime2
 }
 
-entity idempotency_keys {
-  * id : uuid <<PK>>
+entity PlatformSettings {
+  * Key : nvarchar(120) <<PK>>
   --
-  * idempotency_key : varchar <<UNIQUE>>
-  * user_id : uuid <<FK>>
-  * payment_id : uuid <<FK>>
-  * created_at : timestamp
+  * Value : nvarchar(4000)
+  * UpdatedAtUtc : datetime2
 }
 
-entity commissions {
-  * id : uuid <<PK>>
-  --
-  * payment_id : uuid <<FK, UNIQUE>>
-  * agent_id : uuid <<FK users>>
-  * amount : numeric(12,2)
-}
+Users ||--o{ Wallets : owns
+Wallets ||--o{ Payments : funds
+Wallets ||--o{ LedgerEntries : records
+Payments ||--o{ LedgerEntries : causes
+Payments ||--o| PaymentRetrySchedules : retries
+Payments ||--o{ PaymentStatusHistories : status events
+Payments ||--o| RefundRequests : refund review
+Users ||--o{ RefundRequests : requests
+Users ||--o{ Payments : assigned agent
 
-' ---------- Notifications / Reconciliation / Audit ----------
-entity notifications {
-  * id : uuid <<PK>>
-  --
-  * user_id : uuid <<FK>>
-  payment_id : uuid <<FK>>
-  * channel : varchar
-  * status : varchar
-  * attempts : int
-}
-
-entity settlement_files {
-  * id : uuid <<PK>>
-  --
-  * biller_id : uuid <<FK>>
-  * file_date : date
-}
-
-entity reconciliation_differences {
-  * id : uuid <<PK>>
-  --
-  * file_id : uuid <<FK>>
-  payment_id : uuid <<FK>>
-  * description : varchar
-}
-
-entity audit_log {
-  * id : uuid <<PK>>
-  --
-  * who : varchar
-  * action : varchar
-  * reason : varchar
-  * at : timestamp
-}
-
-' ---------- Relationships ----------
-users ||--o{ wallets : owns
-wallets ||--o{ ledger_entries : has
-wallets ||--o{ holds : reserves
-wallets ||--o{ payments : "paid from"
-payments ||--o{ ledger_entries : creates
-payments ||--o| holds : has
-billers ||--o{ biller_services : offers
-biller_services ||--o{ service_fields : requires
-biller_services ||--o{ fee_rules : "priced by"
-biller_services ||--o{ payments : "paid for"
-users |o--o{ payments : "agent"
-payments ||--o{ payment_history : "tracked by"
-users ||--o{ idempotency_keys : sends
-payments ||--o{ idempotency_keys : "result of"
-payments ||--o| commissions : earns
-users ||--o{ commissions : "agent gets"
-users ||--o{ notifications : receives
-payments |o--o{ notifications : triggers
-billers ||--o{ settlement_files : sends
-settlement_files ||--o{ reconciliation_differences : contains
-payments |o--o{ reconciliation_differences : "flagged in"
-
-' ---------- Notes ----------
-note top of wallets
-  **Wallet / ledger:** no balance column.
-  available = SUM(amount) where bucket = 'AVAILABLE'
-  held      = SUM(amount) where bucket = 'HELD'
-  Ledger rows are only inserted, never updated.
+note right of Wallets
+  Wallet balances are not stored.
+  Available and held amounts are
+  calculated from LedgerEntries.
 end note
 
-note right of idempotency_keys
-  **Idempotency:** same key sent again
-  -> find row -> return the stored payment.
+note bottom of LedgerEntries
+  Types: Credit, Hold, Capture, Release, Refund.
+  Rows are appended as financial events.
+  Unique (WalletId, PaymentId, Type) prevents duplicate entry types.
 end note
 
-note right of payments
-  **Lifecycle:** state is one of
-  INITIATED, FUNDS_HELD, SENT_TO_BILLER,
-  COMPLETED, FAILED, UNKNOWN,
-  REJECTED, REFUNDED.
-  Every change adds a payment_history row.
-end note
-
-note bottom of audit_log
-  **Constraints**
-  - UNIQUE: users.phone, payments.reference, idempotency_keys.idempotency_key
-  - CHECK: ledger amount <> 0, payments.amount > 0
-  - CHECK: min_amount <= max_amount
-  - CHECK: state IN (the 8 states above)
-  - NOT NULL on all * columns, all FKs enforced
-  - Money = NUMERIC(12,2), never float
-  - Wallet row locked while creating a hold,
-    so balance can never go negative
-end note
-
-note bottom of settlement_files
-  **Domain model mapping**
-  User, Wallet, LedgerEntry, Biller, BillerService,
-  Payment, Notification, SettlementFile, AuditLog
-  = same-named classes. FeeStrategy data = fee_rules.
-  PaymentState = payments.state.
+note bottom of BillerServices
+  Initial services are seeded for ElectroCo,
+  AquaCo, TopUpNet, and NetCo.
+  WalletFunding is an internal transaction ID,
+  not an external biller service.
 end note
 @enduml

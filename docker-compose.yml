@@ -1,57 +1,50 @@
 services:
-  paylink-api:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: "${PAYLINK_DB_PASSWORD:?Run start-paylink.ps1 to create local secrets}"
+    ports:
+      - "127.0.0.1:${PAYLINK_SQL_PORT:-11433}:1433"
+    volumes:
+      - paylink-sql-data:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" -b -o /dev/null || exit 1'
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 35s
+    restart: unless-stopped
+
+  api:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: paylink-api
-    ports:
-      - "8080:8080"
     environment:
-      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=${PAYLINK_DATABASE_NAME:-PayLink};User Id=sa;Password=${PAYLINK_DB_PASSWORD};TrustServerCertificate=True;Encrypt=True;MultipleActiveResultSets=true"
       Database__ApplyMigrations: "true"
-      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=PayLinkDb;User Id=sa;Password=${PAYLINK_DB_PASSWORD};TrustServerCertificate=True;Encrypt=True"
+      Admin__ApiKey: "${PAYLINK_ADMIN_API_KEY:?Run start-paylink.ps1 to create local secrets}"
+      Billers__TopUpNet__CallbackSecret: "${PAYLINK_TOPUPNET_CALLBACK_SECRET:?Run start-paylink.ps1 to create local secrets}"
+      Billers__ElectroCo__SigningSecret: "${PAYLINK_ELECTROCO_SIGNING_SECRET:?Run start-paylink.ps1 to create local secrets}"
+      Billers__AquaCo__MockBillAmount: "${PAYLINK_AQUACO_MOCK_BILL_AMOUNT:-1000.00}"
+    ports:
+      - "127.0.0.1:${PAYLINK_API_PORT:-18080}:8080"
     depends_on:
       sqlserver:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 40s
-    restart: unless-stopped
-
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: paylink-sqlserver
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_PID: "Developer"
-      MSSQL_SA_PASSWORD: "${PAYLINK_DB_PASSWORD}"
-    ports:
-      - "1433:1433"
-    volumes:
-      - sqlserver-data:/var/opt/mssql
-    healthcheck:
-      test:
-        - CMD
-        - /opt/mssql-tools18/bin/sqlcmd
-        - -S
-        - localhost
-        - -U
-        - sa
-        - -P
-        - "${PAYLINK_DB_PASSWORD}"
-        - -C
-        - -Q
-        - SELECT 1
-      interval: 10s
+      interval: 15s
       timeout: 5s
       retries: 10
-      start_period: 30s
+      start_period: 60s
     restart: unless-stopped
 
 volumes:
-  sqlserver-data:
-    name: paylink-sqlserver-data
+  paylink-sql-data:
+    name: "${PAYLINK_SQL_VOLUME_NAME:-paylink-team-data}"

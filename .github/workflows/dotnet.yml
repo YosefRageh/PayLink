@@ -1,5 +1,8 @@
 name: PayLink CI
 
+permissions:
+  contents: read
+
 on:
   push:
   pull_request:
@@ -34,6 +37,9 @@ jobs:
       - name: Enforce Domain coverage threshold
         shell: pwsh
         run: ./scripts/check-domain-coverage.ps1 -CoverageDirectory PayLink/TestResults -Threshold 70
+      - name: Validate Docker Compose configuration
+        run: docker compose --env-file .env.example -f docker-compose.yml config --quiet
+
       - name: Build Docker image
         run: docker build --tag paylink-api:${{ github.sha }} --file Dockerfile .
 

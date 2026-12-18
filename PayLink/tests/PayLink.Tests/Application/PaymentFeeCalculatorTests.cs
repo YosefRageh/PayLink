@@ -99,6 +99,31 @@ public class PaymentFeeCalculatorTests
     }
 
     [Fact]
+    public void CalculateForService_UsesMappedFeeRuleAndCatalogSpecificPromotion()
+    {
+        var catalogServiceId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var configuration = new FeeConfiguration
+        {
+            Promotions =
+            {
+                new FeePromotion
+                {
+                    BillerServiceId = catalogServiceId,
+                    StartsAtUtc = now.AddMinutes(-1),
+                    EndsAtUtc = now.AddMinutes(1)
+                }
+            }
+        };
+        var calculator = new PaymentFeeCalculator(configuration);
+
+        Assert.Equal(0m, calculator.CalculateForService(
+            catalogServiceId, BillerServiceIds.ElectroCo, 100m, now));
+        Assert.Equal(2.50m, calculator.CalculateForService(
+            catalogServiceId, BillerServiceIds.ElectroCo, 100m, now.AddMinutes(2)));
+    }
+
+    [Fact]
     public void UnsupportedBiller_ShouldThrow()
     {
         var calculator = new PaymentFeeCalculator(new FeeConfiguration());

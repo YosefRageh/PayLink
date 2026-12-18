@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using PayLink.Domain.Enums;
 
@@ -18,6 +18,8 @@ public class Payment
     public Guid WalletId { get; private set; }
 
     public Guid BillerServiceId { get; private set; }
+
+    public Guid? AgentUserId { get; private set; }
 
     public decimal Amount { get; private set; }
 
@@ -81,6 +83,28 @@ public class Payment
         Fee = fee;
     }
 
+    public void AssignAgent(Guid agentUserId)
+    {
+        if (agentUserId == Guid.Empty)
+            throw new ArgumentException("Agent user ID is required.", nameof(agentUserId));
+
+        if (AgentUserId.HasValue && AgentUserId.Value != agentUserId)
+            throw new InvalidOperationException("A payment cannot be reassigned to a different agent.");
+
+        AgentUserId = agentUserId;
+    }
+
+    public void CompleteWalletFunding()
+    {
+        if (BillerServiceId != PayLink.Domain.Constants.BillerServiceIds.WalletFunding)
+            throw new InvalidOperationException("Only wallet funding transactions can be completed directly.");
+
+        if (Status != PaymentStatus.Initiated)
+            throw new InvalidOperationException("Wallet funding transaction is already finalized.");
+
+        Status = PaymentStatus.Completed;
+    }
+
     public void TransitionTo(PaymentStatus newStatus)
     {
         if (Status == newStatus)
@@ -110,6 +134,9 @@ public class Payment
                 newStatus == PaymentStatus.Completed ||
                 newStatus == PaymentStatus.Failed ||
                 newStatus == PaymentStatus.Unknown,
+
+            PaymentStatus.Completed =>
+                newStatus == PaymentStatus.Refunded,
 
             PaymentStatus.Unknown =>
                 newStatus == PaymentStatus.Completed ||

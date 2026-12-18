@@ -192,6 +192,8 @@ public class InfrastructureCoverageTests
         Assert.NotNull(payments);
         Assert.NotNull(entries);
 
+        Assert.Equal(Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never, entries.FindProperty(nameof(LedgerEntry.Id))!.ValueGenerated);
+
         Assert.Equal("Users", users.GetTableName());
         Assert.Equal("Wallets", wallets.GetTableName());
         Assert.Equal("Payments", payments.GetTableName());
@@ -199,6 +201,10 @@ public class InfrastructureCoverageTests
 
         Assert.Null(wallets.FindProperty(nameof(Wallet.AvailableBalance)));
         Assert.Null(wallets.FindProperty(nameof(Wallet.HeldBalance)));
+        Assert.True(wallets.FindProperty(nameof(Wallet.BalanceVersion))!.IsConcurrencyToken);
+        Assert.NotNull(context.Model.FindEntityType(typeof(BillerService)));
+        Assert.NotNull(context.Model.FindEntityType(typeof(AuditLog)));
+        Assert.NotNull(context.Model.FindEntityType(typeof(PlatformSetting)));
         Assert.Null(payments.FindProperty(nameof(Payment.Total)));
 
         Assert.Equal(
@@ -217,6 +223,45 @@ public class InfrastructureCoverageTests
     }
 
     [Fact]
+    public async Task Wallet_ConcurrentLedgerUpdates_ShouldRejectTheStaleWriter()
+    {
+        var databaseName = Guid.NewGuid().ToString();
+        var options = new DbContextOptionsBuilder<PayLinkDbContext>()
+            .UseInMemoryDatabase(databaseName)
+            .Options;
+
+        var user = new User("Concurrency Customer", "01000000999");
+        var walletId = Guid.NewGuid();
+
+        using (var setup = new PayLinkDbContext(options))
+        {
+            setup.Users.Add(user);
+            setup.Wallets.Add(new Wallet(walletId, user.Id));
+            await setup.SaveChangesAsync();
+        }
+
+        using var firstContext = new PayLinkDbContext(options);
+        using var secondContext = new PayLinkDbContext(options);
+
+        var firstWallet = await firstContext.Wallets.SingleAsync(x => x.Id == walletId);
+        var secondWallet = await secondContext.Wallets.SingleAsync(x => x.Id == walletId);
+
+        var originalVersion = firstWallet.BalanceVersion;
+        Assert.Equal(originalVersion, secondWallet.BalanceVersion);
+
+        firstContext.Entry(firstWallet)
+            .Property(x => x.BalanceVersion).CurrentValue = originalVersion + 1;
+
+        secondContext.Entry(secondWallet)
+            .Property(x => x.BalanceVersion).CurrentValue = originalVersion + 1;
+
+        await firstContext.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => secondContext.SaveChangesAsync());
+    }
+
+    [Fact]
     public async Task ElectroCoRestGateway_ShouldReturnSuccessForValidPayment()
     {
         var gateway = new ElectroCoRestGateway();
@@ -224,6 +269,25 @@ public class InfrastructureCoverageTests
             CreatePayment(BillerServiceIds.ElectroCo, "ELECTRO-REST-001"));
 
         Assert.Equal(BillerOutcome.Success, result.Outcome);
+    }
+
+    [Fact]
+    public async Task AquaCoSoapGateway_ShouldRejectAmountAboveOutstandingBill()
+    {
+        var gateway = new AquaCoSoapGateway();
+        var payment = new Payment(
+            Guid.NewGuid(),
+            "AQUA-OVER-BILL-001",
+            Guid.NewGuid().ToString("N"),
+            Guid.NewGuid(),
+            BillerServiceIds.AquaCo,
+            1200m,
+            2.50m);
+
+        var result = await gateway.SendAsync(payment);
+
+        Assert.Equal(BillerOutcome.Failed, result.Outcome);
+        Assert.Contains("exceeds the outstanding bill", result.Message ?? string.Empty);
     }
 
     [Fact]
@@ -293,6 +357,26 @@ public class InfrastructureCoverageTests
 
         Assert.Throws<InvalidOperationException>(
             () => resolver.Resolve(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void BillerGatewayResolver_ShouldReuseExistingAdapterForNewCatalogService()
+    {
+        using var context = CreateContext();
+        var newServiceId = Guid.NewGuid();
+        context.BillerServices.Add(new BillerService(
+            newServiceId, "ElectroCo", "Natural Gas", "Gas", "REST/JSON"));
+        context.SaveChanges();
+
+        var electroCo = new ElectroCoRestGateway();
+        var resolver = new BillerGatewayResolver(
+            electroCo,
+            new AquaCoSoapGateway(),
+            new TopUpNetAsyncGateway(),
+            new NetCoGateway(),
+            context);
+
+        Assert.Same(electroCo, resolver.Resolve(newServiceId));
     }
 
     [Fact]

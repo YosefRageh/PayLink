@@ -7,3 +7,9 @@
 .vscode/
 *.user
 *.suo
+.env
+.env.*
+!.env.example
+**/_backup_*/
+PayLink/paylink-sqlserver-backup.tar.gz
+**/TestResults/

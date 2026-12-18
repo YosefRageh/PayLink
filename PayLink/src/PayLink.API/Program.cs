@@ -9,6 +9,8 @@ using PayLink.Infrastructure.Notifications;
 using PayLink.Infrastructure.Payments;
 using PayLink.Infrastructure.Persistence;
 using PayLink.Infrastructure.Wallets;
+using PayLink.Domain.Constants;
+using PayLink.Domain.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -71,6 +73,37 @@ if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
     await using var migrationScope = app.Services.CreateAsyncScope();
     var migrationDb = migrationScope.ServiceProvider.GetRequiredService<PayLinkDbContext>();
     await migrationDb.Database.MigrateAsync();
+
+    var defaultBillers = new[]
+    {
+        new BillerService(BillerServiceIds.ElectroCo, "ElectroCo", "Electricity", "Electricity", "REST/JSON"),
+        new BillerService(BillerServiceIds.AquaCo, "AquaCo", "Water", "Water", "SOAP/XML"),
+        new BillerService(BillerServiceIds.TopUpNet, "TopUpNet", "Mobile Top-up", "Mobile", "REST/JSON Async"),
+        new BillerService(BillerServiceIds.NetCo, "NetCo", "Internet", "Internet", "CSV Settlement")
+    };
+    var existingBillerIds = await migrationDb.BillerServices.Select(x => x.Id).ToListAsync();
+    migrationDb.BillerServices.AddRange(defaultBillers.Where(x => !existingBillerIds.Contains(x.Id)));
+    await migrationDb.SaveChangesAsync();
+
+    var defaultSettings = new Dictionary<string, string>
+    {
+        ["Fees.ElectricityWaterFixedFee"] = "2.50",
+        ["Fees.MobilePercentage"] = "0.015",
+        ["Fees.MobileMinimumFee"] = "1.00",
+        ["Fees.InternetThreshold"] = "200.00",
+        ["Fees.InternetLowFee"] = "2.00",
+        ["Fees.InternetHighFee"] = "4.00",
+        ["Limits.BasicDaily"] = "5000.00",
+        ["Limits.VerifiedDaily"] = "30000.00",
+        ["Agents.CommissionRate"] = "0.40"
+    };
+    var existingSettingKeys = await migrationDb.PlatformSettings
+        .Select(x => x.Key).ToListAsync();
+    foreach (var setting in defaultSettings.Where(x => !existingSettingKeys.Contains(x.Key)))
+        migrationDb.PlatformSettings.Add(new PlatformSetting(setting.Key, setting.Value));
+    if (!existingSettingKeys.Contains("Fees.Promotions"))
+        migrationDb.PlatformSettings.Add(new PlatformSetting("Fees.Promotions", "[]"));
+    await migrationDb.SaveChangesAsync();
 }
 
 
@@ -88,6 +121,8 @@ app.MapGet("/health", async (PayLinkDbContext dbContext, CancellationToken cance
         return Results.Problem("Database connection is unavailable.", statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 });
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.MapOpenApi();
 app.UseHttpsRedirection();
 app.UseAuthorization();

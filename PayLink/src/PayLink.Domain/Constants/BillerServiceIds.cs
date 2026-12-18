@@ -13,4 +13,5 @@ public static class BillerServiceIds
 
     public static readonly Guid NetCo =
         Guid.Parse("a1000000-0000-4000-8000-000000000004");
+    public static readonly Guid WalletFunding = Guid.Parse("a1000000-0000-4000-8000-000000000099");
 }
