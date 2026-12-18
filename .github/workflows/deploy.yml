@@ -97,12 +97,12 @@ jobs:
         env:
           PAYLINK_DB_PASSWORD: ${{ secrets.PAYLINK_DB_PASSWORD }}
           IMAGE_TAG: ${{ github.sha }}
-          GHCR_TOKEN: ${{ github.token }}
+          GHCR_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
           GHCR_USERNAME: ${{ github.actor }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ([string]::IsNullOrWhiteSpace($env:PAYLINK_DB_PASSWORD)) { throw 'Repository secret PAYLINK_DB_PASSWORD is missing.' }
-          if ([string]::IsNullOrWhiteSpace($env:GHCR_TOKEN)) { throw 'GitHub package read token is unavailable.' }
+          if ([string]::IsNullOrWhiteSpace($env:GHCR_TOKEN)) { throw 'Repository secret GHCR_READ_TOKEN is missing. Add a token with read:packages permission.' }
 
           $deployDir = Join-Path $env:RUNNER_TEMP 'paylink-deploy'
           $composeFile = Join-Path $deployDir 'docker-compose.deploy.yml'
