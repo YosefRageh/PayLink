@@ -43,13 +43,15 @@ docker compose logs --tail 100 sqlserver
 The `PayLink CI/CD` workflow runs on pushes to `main`:
 
 1. A GitHub-hosted runner restores, formats, builds, tests, enforces the Domain coverage threshold, and builds/publishes the API image to GitHub Container Registry (GHCR).
-2. The deployment job runs on the Windows x64 self-hosted runner labelled `paylink-deploy`.
-3. The job downloads the deployment Compose file as a workflow artifact; it does not check out the repository and does not require Git on the Windows deployment machine.
-4. The job connects to the existing Docker network `assin_sda_default` and uses the existing SQL Server network alias `sqlserver`.
-5. Only the API container is replaced. The existing SQL Server container and `paylink-sqlserver-data` volume are not managed by the deployment Compose file.
+2. The same tested image is exported as a short-lived `paylink-api-image` workflow artifact. The deployment job downloads this image archive and the deployment Compose file.
+3. The deployment job runs on the Windows x64 self-hosted runner labelled `paylink-deploy`. It loads the image with `docker load`; the Windows deployment machine does not need to authenticate to GHCR or install Git.
+4. The job checks the existing Docker network `assin_sda_default`, SQL Server container, and SQL Server network alias `sqlserver`.
+5. Only the API container is replaced. The existing SQL Server container and `paylink-sqlserver-data` volume are not managed or removed by the deployment Compose file.
 6. The workflow verifies `/health` and `/openapi/v1.json` after deployment.
 
-The Windows deployment machine must remain powered on, connected to the internet, and running the Actions runner process (`run.cmd`). If the runner is offline, the deployment job waits for a matching runner. Keep the repository Actions secret `PAYLINK_DB_PASSWORD` synchronized with the SQL Server `sa` password.
+The Windows deployment machine must remain powered on, connected to the internet, with Docker Desktop and the Actions runner process (`run.cmd`) running. If that runner is offline, the deployment job waits for a matching runner. Keep the repository Actions secret `PAYLINK_DB_PASSWORD` synchronized with that machine's SQL Server `sa` password.
+
+For moving the persistent demo to a second laptop, follow [Laptop Demo Setup](laptop-demo-setup.md). The GitHub runner does not move with the source ZIP; manual Docker Compose on the laptop does not require a runner.
 
 ## Stop and rollback
 
